@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aprendé</title>
+<meta name="claude:search" content="A mobile phrasebook app for learning Argentinian (Rioplatense) Spanish. Browse a library of everyday phrases by situation, pick the ones you want into your own book, hear them read aloud in different Spanish accents, ask AI for the Argentine way to say something, and practise with quick quizzes. Light blue and white with a golden sun, like a language-learning app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1a26);--ink:light-dark(#10202e,#eef4fa);--sky:light-dark(#74acdf,#2f5f8a);--skyd:light-dark(#3d7fbf,#9cc8ef);--soft:light-dark(#eaf3fb,#16283a);--line:light-dark(#d5e4f1,#24384c);--gold:#f6b40e;--mute:light-dark(#566a7c,#9fb2c4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root.light{color-scheme:light}:root.dark{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding-bottom:84px}
+header.top{background:var(--sky);color:#fff;padding:18px 18px 22px;position:relative;overflow:hidden}
+header.top h1{font-weight:800;font-size:clamp(32px,8vw,44px);line-height:1.05;margin:0}
+header.top p{margin:4px 0 0;opacity:.92}
+header.top .sun{position:absolute;right:-30px;top:-30px;width:150px;height:150px;opacity:.95}
+.streak{display:inline-block;margin-top:10px;background:rgba(255,255,255,.2);border-radius:99px;padding:4px 12px;font-weight:600;font-size:14px}
+main{padding:16px;flex:1}
+h2{font-size:22px;margin:22px 0 10px;line-height:1.15}
+h2:first-child{margin-top:4px}
+.mute{color:var(--mute);font-size:14px}
+.card{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px 14px 10px;margin-bottom:10px}
+.card .es{font-weight:800;font-size:19px;line-height:1.25}
+.card .en{margin-top:2px}
+.card .std,.card .pr,.card .nt{font-size:14px;color:var(--mute);margin-top:4px}
+.card .pr b{color:var(--skyd)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:8px 14px;font-weight:600}
+.btn.pri{background:var(--skyd);border-color:var(--skyd);color:#fff}
+:root:not(.light):not(.dark) .btn.pri{color:light-dark(#fff,#0e1a26)}
+.dark .btn.pri{color:#0e1a26}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#10202e}
+.btn.sm{min-height:44px;min-width:44px;padding:6px 10px}
+.btn.on{background:var(--gold);border-color:var(--gold);color:#10202e}
+.hero{background:var(--bg);border:2px solid var(--gold);border-radius:20px;padding:18px;margin-bottom:6px}
+.hero .lbl{font-size:14px;font-weight:600;color:var(--mute)}
+.hero .es{font-size:28px;font-weight:800;line-height:1.15;margin:6px 0 2px}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.cat{text-align:left;border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:14px;min-height:84px}
+.cat b{display:block;font-size:17px}
+.cat span{font-size:14px;color:var(--mute)}
+input[type=search],input[type=text],textarea,select{width:100%;font-size:16px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px 12px}
+textarea{min-height:70px}
+label{display:block;font-weight:600;margin:12px 0 4px;font-size:15px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
+.chips button{flex:none}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0)}
+nav.tabs div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;max-width:560px}
+nav.tabs button{border:0;background:none;min-height:64px;font-size:13px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button.act{color:var(--skyd)}
+.empty{text-align:center;padding:30px 10px;border:2px dashed var(--line);border-radius:18px}
+.q{font-size:26px;font-weight:800;line-height:1.2;margin:10px 0 16px}
+.opts{display:grid;gap:8px}
+.opts button{text-align:left;min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--soft);padding:10px 14px;font-weight:600}
+.opts .ok{background:#2e9e5b;color:#fff;border-color:#2e9e5b}
+.opts .bad{background:#d64545;color:#fff;border-color:#d64545}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:6px 0 12px}
+.bar i{display:block;height:100%;background:var(--gold)}
+.ai{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:16px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:8}
+.dlg.show{display:flex}
+.dlg>div{background:var(--bg);border-radius:18px;padding:18px;max-width:420px;width:100%}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+<svg class="sun" viewBox="-50 -50 100 100" aria-hidden="true"><g fill="#f6b40e"><circle r="18"/><g id="rays"></g></g><circle r="18" fill="none" stroke="#c98a00" stroke-width="1.2"/><g fill="#8a5a00"><circle cx="-6" cy="-3" r="1.8"/><circle cx="6" cy="-3" r="1.8"/><path d="M-6 6 q6 5 12 0" stroke="#8a5a00" stroke-width="1.6" fill="none"/></g></svg>
+<h1>Aprendé</h1>
+<p>Argentine Spanish, como se habla en Buenos Aires</p>
+<span class="streak" id="streak"></span>
+</header>
+<main id="view"></main>
+</div>
+<nav class="tabs"><div id="tabs"></div></nav>
+<div class="toast" id="toast"></div>
+<div class="dlg" id="dlg"><div><p id="dlgMsg"></p><div class="row"><button class="btn" id="dlgNo">Cancel</button><button class="btn pri" id="dlgYes">Delete</button></div></div></div>
+
+<script>
+{
+const CATS=[
+["saludos","Greetings & small talk"],["cafe","Café & restaurant"],["asado","Asado & mate"],["transporte","Getting around"],["compras","Shopping & money"],["noche","Night out"],["lunfardo","Slang & insults"],["emergencias","Emergencies"],["familia","Family & friends"]];
+// [id, cat, Argentine, English, standard Spanish, pronunciation hint]
+const LIB=[
+["s1","saludos","¿Todo bien?","All good? / How's it going?","¿Qué tal?",""],
+["s2","saludos","¿Cómo andás?","How are you doing?","¿Cómo estás?","Voseo: andás, stress on the end"],
+["s3","saludos","Che, ¿qué hacés?","Hey, what's up?","Oye, ¿qué haces?",""],
+["s4","saludos","Re bien, ¿y vos?","Really good, and you?","Muy bien, ¿y tú?","vos replaces tú"],
+["s5","saludos","Mucho gusto","Nice to meet you","Mucho gusto",""],
+["s6","saludos","¿De dónde sos?","Where are you from?","¿De dónde eres?","sos = eres"],
+["s7","saludos","Soy de Inglaterra","I'm from England","Soy de Inglaterra",""],
+["s8","saludos","Nos vemos","See you","Nos vemos",""],
+["s9","saludos","Chau, ¡suerte!","Bye, good luck!","Adiós, ¡suerte!","chau, from Italian ciao"],
+["s10","saludos","¿Qué contás?","What's new?","¿Qué cuentas?",""],
+["s11","saludos","Dale, perfecto","OK, perfect","Vale, perfecto","dale = vale/OK"],
+["s12","saludos","Me llamo… ¿y vos cómo te llamás?","I'm called… and what's your name?","¿Y tú cómo te llamas?","llamo → \"shamo\""],
+["c1","cafe","¿Me traés un cortado?","Can you bring me a cortado?","¿Me traes un cortado?","traés, voseo"],
+["c2","cafe","Un café con leche y tres medialunas","A milky coffee and three croissants","Un café con leche y tres cruasanes","medialunas, Argentine croissants"],
+["c3","cafe","La cuenta, por favor","The bill, please","La cuenta, por favor",""],
+["c4","cafe","¿Tenés mesa para dos?","Do you have a table for two?","¿Tienes mesa para dos?","tenés = tienes"],
+["c5","cafe","¿Qué me recomendás?","What do you recommend?","¿Qué me recomiendas?",""],
+["c6","cafe","Una porción de muzza","A slice of mozzarella pizza","Una porción de pizza de mozzarella","muzza → \"moo-sa\""],
+["c7","cafe","Para llevar","To take away","Para llevar","llevar → \"she-var\""],
+["c8","cafe","¿Aceptan tarjeta?","Do you take card?","¿Aceptan tarjeta?",""],
+["c9","cafe","Está riquísimo","It's delicious","Está delicioso",""],
+["c10","cafe","Un vaso de agua de la canilla","A glass of tap water","Un vaso de agua del grifo","canilla = tap"],
+["c11","cafe","Una birra bien fría","A really cold beer","Una cerveza bien fría","birra = beer"],
+["a1","asado","¿Quién es el asador?","Who's on the grill?","¿Quién hace la barbacoa?",""],
+["a2","asado","¿Cebás vos?","Are you serving the mate?","¿Sirves tú el mate?","cebar = prepare/serve mate"],
+["a3","asado","Gracias, ya estoy","Thanks, I'm done (with mate)","No quiero más, gracias","Saying gracias means no more mate"],
+["a4","asado","Pasame la sal","Pass me the salt","Pásame la sal","pasame, stress on pa"],
+["a5","asado","¿Querés chori?","Do you want a chorizo sandwich?","¿Quieres un bocadillo de chorizo?","chori = choripán"],
+["a6","asado","Está jugoso, como me gusta","It's medium-rare, how I like it","Está poco hecho","jugoso = medium-rare"],
+["a7","asado","Un aplauso para el asador","A round of applause for the griller","Un aplauso para el cocinero","An asado tradition"],
+["a8","asado","Traé hielo, que se termina","Bring ice, it's running out","Trae hielo, que se acaba","traé, voseo command"],
+["a9","asado","¿Ponemos música?","Shall we put some music on?","¿Ponemos música?",""],
+["a10","asado","El mate está lavado","The mate has lost its flavour","El mate ya no tiene sabor","lavado = washed out"],
+["a11","asado","Fernet con coca, ¿dale?","Fernet and Coke, shall we?","Fernet con cola, ¿vale?",""],
+["t1","transporte","¿Qué bondi me deja en Palermo?","Which bus gets me to Palermo?","¿Qué autobús me lleva a Palermo?","bondi = bus"],
+["t2","transporte","¿Dónde cargo la SUBE?","Where do I top up my SUBE card?","¿Dónde recargo la tarjeta de transporte?","SUBE, the travel card"],
+["t3","transporte","¿Me avisás cuando llegamos?","Will you tell me when we arrive?","¿Me avisas cuando lleguemos?",""],
+["t4","transporte","Me bajo en la próxima","I'm getting off at the next one","Me bajo en la próxima",""],
+["t5","transporte","¿Cuánto sale el taxi al centro?","How much is a taxi to the centre?","¿Cuánto cuesta el taxi al centro?","salir = cost"],
+["t6","transporte","Doblá a la derecha en la esquina","Turn right at the corner","Gira a la derecha en la esquina","doblá, voseo command"],
+["t7","transporte","Seguí derecho dos cuadras","Go straight on for two blocks","Sigue recto dos manzanas","cuadra = city block"],
+["t8","transporte","¿Está lejos de acá?","Is it far from here?","¿Está lejos de aquí?","acá = aquí"],
+["t9","transporte","Tomamos el subte","Let's take the underground","Cogemos el metro","Never coger in Argentina!"],
+["t10","transporte","Hay un quilombo de tráfico","The traffic is a mess","Hay un caos de tráfico","quilombo = mess/chaos"],
+["t11","transporte","¿Me pedís un remis?","Can you order me a car?","¿Me pides un taxi?","remis = private car hire"],
+["m1","compras","¿Cuánto sale?","How much is it?","¿Cuánto cuesta?",""],
+["m2","compras","Está carísimo","It's really expensive","Es muy caro",""],
+["m3","compras","¿Me hacés un descuento?","Will you give me a discount?","¿Me haces un descuento?",""],
+["m4","compras","Estoy mirando nomás","I'm just looking","Solo estoy mirando","nomás = just"],
+["m5","compras","¿Tenés cambio?","Do you have change?","¿Tienes cambio?",""],
+["m6","compras","Son dos lucas","It's two thousand (pesos)","Son dos mil","luca = 1,000 pesos"],
+["m7","compras","¿Puedo pagar en efectivo?","Can I pay in cash?","¿Puedo pagar en efectivo?",""],
+["m8","compras","¿Lo tenés en otro talle?","Do you have it in another size?","¿Lo tienes en otra talla?","talle = clothing size"],
+["m9","compras","¿Dónde hay un kiosco?","Where's a corner shop?","¿Dónde hay una tienda?","kiosco, the corner shop"],
+["m10","compras","Un paquete de puchos","A packet of cigarettes","Un paquete de cigarrillos","pucho = cigarette"],
+["m11","compras","Me lo llevo","I'll take it","Me lo llevo","llevo → \"she-vo\""],
+["n1","noche","¿Salimos esta noche?","Shall we go out tonight?","¿Salimos esta noche?",""],
+["n2","noche","Arrancamos a las doce","We'll head out at midnight","Empezamos a las doce","arrancar = start"],
+["n3","noche","Está re lindo este lugar","This place is really nice","Este sitio es muy bonito","re = really"],
+["n4","noche","¿Bailamos?","Shall we dance?","¿Bailamos?",""],
+["n5","noche","Estoy en pedo","I'm drunk","Estoy borracho","Informal"],
+["n6","noche","Qué buena onda","What good vibes","Qué buen ambiente","onda = vibe"],
+["n7","noche","Vamos a la previa","Let's go to the pre-drinks","Vamos a beber antes de salir","previa = pre-party"],
+["n8","noche","Me voy a casa, estoy fusilado","I'm going home, I'm knackered","Me voy a casa, estoy agotado","fusilado = exhausted"],
+["n9","noche","Invito yo","It's on me","Invito yo",""],
+["n10","noche","¡Qué boliche!","What a club!","¡Qué discoteca!","boliche = nightclub"],
+["n11","noche","Tranqui, no pasa nada","Relax, no worries","Tranquilo, no pasa nada","tranqui = tranquilo"],
+["l1","lunfardo","Boludo","Mate / idiot (depends on tone)","Tío / idiota","Friendly among friends, rude to strangers"],
+["l2","lunfardo","Mi laburo","My job","Mi trabajo","laburo, from Italian lavoro"],
+["l3","lunfardo","Es un chabón copado","He's a cool guy","Es un tío majo","chabón = guy, copado = cool"],
+["l4","lunfardo","Qué garrón","What a drag","Qué fastidio",""],
+["l5","lunfardo","Me re cagaste","You really let me down","Me fallaste","Informal"],
+["l6","lunfardo","No tengo un mango","I'm broke","No tengo dinero","mango = peso"],
+["l7","lunfardo","Mirá vos","Well, look at that","Mira tú","Surprise, often ironic"],
+["l8","lunfardo","Es una mina linda","She's a pretty girl","Es una chica guapa","mina = woman (informal)"],
+["l9","lunfardo","Estoy al pedo","I've got nothing to do","No tengo nada que hacer",""],
+["l10","lunfardo","Ni en pedo","No way","De ninguna manera","Very informal"],
+["l11","lunfardo","Es un chanta","He's a fraud / bluffer","Es un mentiroso",""],
+["l12","lunfardo","Qué quilombo","What a mess","Qué caos",""],
+["e1","emergencias","¡Ayuda!","Help!","¡Ayuda!",""],
+["e2","emergencias","Llamá a una ambulancia","Call an ambulance","Llama a una ambulancia","llamá → \"sha-MA\""],
+["e3","emergencias","Me robaron el celular","My phone was stolen","Me robaron el móvil","celular = mobile phone"],
+["e4","emergencias","¿Dónde hay una farmacia de turno?","Where's an open pharmacy?","¿Dónde hay una farmacia de guardia?","de turno = on duty"],
+["e5","emergencias","Me siento mal","I feel ill","Me siento mal",""],
+["e6","emergencias","Soy alérgico a…","I'm allergic to…","Soy alérgico a…",""],
+["e7","emergencias","Necesito un médico","I need a doctor","Necesito un médico",""],
+["e8","emergencias","Me perdí","I'm lost","Estoy perdido",""],
+["e9","emergencias","¿Hablás inglés?","Do you speak English?","¿Hablas inglés?",""],
+["e10","emergencias","Llamá a la policía","Call the police","Llama a la policía","Emergency: 911"],
+["e11","emergencias","¿Me podés ayudar?","Can you help me?","¿Me puedes ayudar?","podés = puedes"],
+["f1","familia","Mi viejo y mi vieja","My dad and my mum","Mi padre y mi madre","viejo/vieja, affectionate"],
+["f2","familia","Es mi novia","She's my girlfriend","Es mi novia",""],
+["f3","familia","Mis pibes","My kids / my lads","Mis chicos","pibe = kid/guy"],
+["f4","familia","Un amigo de fierro","A rock-solid friend","Un amigo de verdad","fierro = iron"],
+["f5","familia","¿Venís el domingo?","Are you coming on Sunday?","¿Vienes el domingo?","venís = vienes"],
+["f6","familia","Te extraño","I miss you","Te echo de menos",""],
+["f7","familia","Te quiero mucho","I love you lots","Te quiero mucho",""],
+["f8","familia","Mi cuñado es un capo","My brother-in-law is a legend","Mi cuñado es un crack","capo = boss/legend"],
+["f9","familia","Juntémonos a comer","Let's get together for a meal","Quedemos para comer","juntarse = meet up"],
+["f10","familia","Mandale saludos a tu vieja","Say hi to your mum for me","Dale recuerdos a tu madre",""],
+["f11","familia","Feliz cumple","Happy birthday","Feliz cumpleaños","cumple = cumpleaños"],
+["f12","familia","Sos un genio","You're a genius","Eres un genio","sos = eres"]
+].map(([id,cat,es,en,std,pr])=>({id,cat,es,en,std,pr}));
+
+const ACCENTS=[["es-AR","Argentina"],["es-ES","Spain"],["es-MX","Mexico"],["es-US","Neutral"]];
+const KEY="aprende.v1";
+const blank={book:[],mine:[],cats:[],theme:"auto",accent:"es-AR",rate:1,days:[]};
+let S;
+try{S={...blank,...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch(e){S={...blank}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const view=$("view");
+const allCats=()=>[...CATS,...S.cats.map(c=>[c.id,c.name])];
+const catName=id=>(allCats().find(c=>c[0]===id)||[,"Other"])[1];
+const byId=id=>LIB.find(p=>p.id===id)||S.mine.find(p=>p.id===id);
+const inBook=id=>S.book.includes(id);
+const bookPhrases=()=>S.book.map(byId).filter(Boolean);
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+
+// sun rays
+$("rays").innerHTML=Array.from({length:16},(_,i)=>`<path transform="rotate(${i*22.5})" d="${i%2?"M-3 -20 Q0 -34 3 -20":"M-4 -20 L0 -40 L4 -20"}"/>`).join("");
+
+// theme
+const applyTheme=()=>{const r=document.documentElement;r.classList.remove("light","dark");if(S.theme!=="auto")r.classList.add(S.theme)};
+applyTheme();
+
+// streak
+const markDay=()=>{const t=today();if(!S.days.includes(t)){S.days.push(t);S.days=S.days.slice(-400);save()}drawStreak()};
+const drawStreak=()=>{let n=0,d=new Date();const has=x=>S.days.includes(x);const f=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");if(!has(f(d)))d.setDate(d.getDate()-1);while(has(f(d))){n++;d.setDate(d.getDate()-1)}$("streak").textContent=n?`${n} day streak`:"Practise today to start a streak"};
+drawStreak();
+
+// toast
+let tt;const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),1800)};
+
+// confirm dialog
+const ask=(msg,yes)=>{$("dlgMsg").textContent=msg;$("dlg").classList.add("show");$("dlgYes").onclick=()=>{$("dlg").classList.remove("show");yes()};$("dlgNo").onclick=()=>$("dlg").classList.remove("show")};
+
+// speech
+const synth=window.speechSynthesis;
+let voices=[];
+const loadVoices=()=>{try{voices=synth?synth.getVoices():[]}catch(e){voices=[]}};
+loadVoices();if(synth)synth.onvoiceschanged=()=>{loadVoices();if(tab==="settings")render()};
+const pickVoice=lang=>{const l=lang.toLowerCase();return voices.find(v=>v.lang.toLowerCase().replace("_","-")===l)||(l==="es-us"&&voices.find(v=>/es-(419|us)/i.test(v.lang.replace("_","-"))))||null};
+const speak=(text,lang=S.accent,slow=false)=>{
+ if(!synth){toast("Audio isn't available in this browser");return}
+ try{synth.cancel();const u=new SpeechSynthesisUtterance(text);const v=pickVoice(lang);u.lang=lang;if(v)u.voice=v;u.rate=(slow?0.6:1)*S.rate;synth.speak(u);if(!v)toast(`No ${lang} voice on this device, using closest`)}catch(e){toast("Couldn't play audio")}
+};
+
+// AI
+let sample=null;
+window.claude?.use?.("sample").then(s=>{sample=s;if(tab==="mybook")render()}).catch(()=>{});
+
+let tab="home",catOpen=null,query="",quiz=null,aiResult=null,aiBusy=false;
+const TABS=[["home","Inicio",'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'],["library","Library",'<path d="M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 15-4-1z"/>'],["mybook","My Book",'<path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11"/>'],["practice","Practise",'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6L12 16.8 6.6 19.4l1.3-6L3.4 9.3l6-.7z"/>'],["settings","Settings",'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>']];
+const drawTabs=()=>{$("tabs").innerHTML=TABS.map(([id,l,p])=>`<button data-tab="${id}" class="${tab===id?"act":""}" aria-label="${l}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${p}</svg>${l}</button>`).join("")};
+
+const card=(p,opts={})=>`<div class="card"><div class="es">${esc(p.es)}</div><div class="en">${esc(p.en)}</div>${p.std&&p.std!==p.es?`<div class="std">Standard Spanish: ${esc(p.std)}</div>`:""}${p.pr?`<div class="pr"><b>Tip</b> ${esc(p.pr)}</div>`:""}${p.note?`<div class="nt">${esc(p.note)}</div>`:""}
+<div class="row"><button class="btn sm" data-say="${esc(p.id)}" aria-label="Play">▶ Play</button><button class="btn sm" data-slow="${esc(p.id)}" aria-label="Play slowly">Slow</button>
+${opts.lib?(inBook(p.id)?`<button class="btn sm on" data-rm="${esc(p.id)}">✓ In my book</button>`:`<button class="btn sm" data-add="${esc(p.id)}">+ Add to book</button>`):`<button class="btn sm" data-rm="${esc(p.id)}">Remove</button>`}</div></div>`;
+
+const potd=()=>{const pool=bookPhrases().length?bookPhrases():LIB;let h=0;for(const c of today())h=(h*31+c.charCodeAt(0))>>>0;return pool[h%pool.length]};
+
+const R={
+home(){const p=potd();const n=S.book.length;
+ return `<div class="hero"><div class="lbl">Phrase of the day${S.book.length?"":" (from the Library)"}</div><div class="es">${esc(p.es)}</div><div>${esc(p.en)}</div>${p.pr?`<div class="mute" style="margin-top:4px">${esc(p.pr)}</div>`:""}<div class="row"><button class="btn gold" data-say="${esc(p.id)}">▶ Listen</button><button class="btn" data-slow="${esc(p.id)}">Slowly</button>${inBook(p.id)?"":`<button class="btn" data-add="${esc(p.id)}">+ Add to book</button>`}</div></div>
+ <h2>Your book</h2><p>${n?`${n} phrase${n>1?"s":""} saved.`:"Your book is empty."}</p>
+ <div class="row"><button class="btn pri" data-go="practice" ${n<2?"disabled":""}>¡Dale! Start practising</button><button class="btn" data-go="library">Browse the Library</button><button class="btn" data-go="mybook">Ask AI for a phrase</button></div>
+ <h2>Situations</h2><div class="cats">${CATS.map(([id,name])=>{const t=LIB.filter(p=>p.cat===id),m=t.filter(p=>inBook(p.id)).length;return `<button class="cat" data-cat="${id}"><b>${name}</b><span>${m} of ${t.length} in your book</span></button>`}).join("")}</div>`},
+library(){
+ const q=query.trim().toLowerCase();
+ let list=LIB;if(catOpen)list=list.filter(p=>p.cat===catOpen);
+ if(q)list=list.filter(p=>(p.es+" "+p.en+" "+p.std).toLowerCase().includes(q));
+ const allIn=list.length&&list.every(p=>inBook(p.id));
+ return `<h2>Library</h2><input type="search" id="q" placeholder="Search English or Spanish" value="${esc(query)}" aria-label="Search phrases">
+ <div class="chips"><button class="btn sm ${catOpen?"":"on"}" data-cat="">All</button>${CATS.map(([id,n])=>`<button class="btn sm ${catOpen===id?"on":""}" data-cat="${id}">${n}</button>`).join("")}</div>
+ <div class="row" style="margin:0 0 12px"><span class="mute">${list.length} phrases</span>${catOpen&&!q?`<button class="btn sm" id="addAll">${allIn?"Remove all from book":"+ Add all to book"}</button>`:""}</div>
+ ${list.map(p=>card(p,{lib:1})).join("")||`<p class="mute">No phrases match that search.</p>`}`},
+mybook(){
+ const list=bookPhrases();const groups=allCats().map(([id,n])=>[n,list.filter(p=>p.cat===id)]).filter(g=>g[1].length);
+ return `<h2>My Book</h2>
+ <div class="ai"><b>How do Argentines say…?</b><p class="mute" style="margin:4px 0 0">Type it in English or Spanish. AI gives you the Rioplatense way to say it, not a word-for-word translation.</p>
+ <input type="text" id="aiq" placeholder="e.g. I'm running late" autocomplete="off" style="margin-top:10px" aria-label="Phrase to look up">
+ <div class="row"><button class="btn pri" id="aiGo" ${sample?"":"disabled"}>${aiBusy?"Looking it up…":"Find the Argentine version"}</button><button class="btn" id="manual">Add by hand</button></div>
+ ${sample?"":`<p class="mute">AI lookup isn't available in this view. You can still add phrases by hand.</p>`}
+ <div id="aiOut">${aiResult?aiCard():""}</div></div>
+ <div id="form"></div>
+ ${groups.length?groups.map(([n,ps])=>`<h2>${esc(n)}</h2>${ps.map(p=>card(p)).join("")}`).join(""):`<div class="empty"><h2>Your book is empty</h2><p>Browse the Library to build your book, or ask AI for a phrase above.</p><button class="btn pri" data-go="library">Browse the Library</button></div>`}`},
+practice(){
+ const list=bookPhrases();
+ if(list.length<2)return `<h2>Practise</h2><div class="empty"><p>Add at least 2 phrases to your book to start practising.</p><button class="btn pri" data-go="library">Browse the Library</button></div>`;
+ if(!quiz)return `<h2>Practise</h2><p>${list.length} phrases in your book. Rounds of up to 10.</p>
+ <div class="opts"><button data-mode="es">Spanish → English (multiple choice)</button><button data-mode="en">English → Spanish (multiple choice)</button><button data-mode="say">Say it out loud, then reveal</button></div>`;
+ if(quiz.i>=quiz.qs.length)return `<h2>¡Bárbaro!</h2><div class="hero"><div class="lbl">Round finished</div><div class="es">${quiz.mode==="say"?`${quiz.score} of ${quiz.qs.length} you knew`:`${quiz.score} / ${quiz.qs.length}`}</div></div><div class="row"><button class="btn pri" data-mode="${quiz.mode}">Another round</button><button class="btn" id="qback">Change mode</button></div>`;
+ const p=quiz.qs[quiz.i],pct=quiz.i/quiz.qs.length*100;
+ const head=`<div class="mute">Question ${quiz.i+1} of ${quiz.qs.length} · score ${quiz.score}</div><div class="bar"><i style="width:${pct}%"></i></div>`;
+ if(quiz.mode==="say")return head+`<div class="mute">Say this in Argentine Spanish:</div><div class="q">${esc(p.en)}</div>${quiz.shown?`<div class="card"><div class="es">${esc(p.es)}</div>${p.pr?`<div class="pr"><b>Tip</b> ${esc(p.pr)}</div>`:""}<div class="row"><button class="btn sm" data-say="${esc(p.id)}">▶ Play</button></div></div><div class="row"><button class="btn pri" data-knew="1">I knew it</button><button class="btn" data-knew="0">Not yet</button></div>`:`<button class="btn gold" id="reveal">Reveal</button>`}`;
+ const ask=quiz.mode==="es"?p.es:p.en,key=quiz.mode==="es"?"en":"es";
+ return head+`<div class="q">${esc(ask)}</div>${quiz.mode==="es"?`<div class="row" style="margin:-6px 0 12px"><button class="btn sm" data-say="${esc(p.id)}">▶ Play</button></div>`:""}<div class="opts">${quiz.opts.map((o,j)=>`<button data-opt="${j}" class="${quiz.picked==null?"":o.id===p.id?"ok":j===quiz.picked?"bad":""}" ${quiz.picked==null?"":"disabled"}>${esc(o[key])}</button>`).join("")}</div>${quiz.picked!=null?`<div class="row"><button class="btn pri" id="next">Next</button></div>`:""}`},
+settings(){
+ const have=ACCENTS.map(([c,n])=>`${n}: ${pickVoice(c)?esc(pickVoice(c).name):"no voice, using default"}`).join("<br>");
+ return `<h2>Settings</h2>
+ <label>Theme</label><div class="seg">${[["auto","Match phone"],["light","Light"],["dark","Dark"]].map(([v,l])=>`<button class="btn sm ${S.theme===v?"on":""}" data-theme-set="${v}">${l}</button>`).join("")}</div>
+ <label>Accent for playback</label><div class="seg">${ACCENTS.map(([c,n])=>`<button class="btn sm ${S.accent===c?"on":""}" data-acc="${c}">${n}</button>`).join("")}</div>
+ <div class="row"><button class="btn" id="testv">▶ Test: "¿Cómo andás? Vengo de la calle Yrigoyen, ¿y vos?"</button></div>
+ <label for="rate">Playback speed: ${S.rate.toFixed(1)}×</label><input type="range" id="rate" min="0.6" max="1.4" step="0.1" value="${S.rate}" style="width:100%">
+ <p class="mute">Voices on this device:<br>${have}</p>
+ <p class="mute">An Argentine voice depends on your phone. On iPhone: Settings → Accessibility → Spoken Content → Voices → Spanish → Spanish (Argentina).</p>
+ <h2>Backup</h2><p class="mute">Copy your book as JSON, or paste a backup to restore it. The full app will import the same format.</p>
+ <div class="row"><button class="btn" id="exp">Copy backup</button></div>
+ <textarea id="imp" placeholder="Paste a backup here" aria-label="Backup to restore"></textarea>
+ <div class="row"><button class="btn" id="impGo">Restore</button></div>
+ <h2>Your categories</h2><div class="row"><input type="text" id="newcat" placeholder="e.g. Football" autocomplete="off" style="flex:1" aria-label="New category"><button class="btn" id="addcat">Add</button></div>
+ <p class="mute">${S.cats.map(c=>esc(c.name)).join(", ")||"None yet."}</p>`}
+};
+function aiCard(){const p=aiResult;return `<div class="card" style="margin-top:12px;background:var(--bg)"><div class="es">${esc(p.es)}</div><div class="en">${esc(p.en)}</div>${p.std?`<div class="std">Standard Spanish: ${esc(p.std)}</div>`:""}${p.pr?`<div class="pr"><b>Tip</b> ${esc(p.pr)}</div>`:""}${p.note?`<div class="nt">${esc(p.note)}</div>`:""}
+<label for="aicat">Situation</label><select id="aicat">${allCats().map(([id,n])=>`<option value="${esc(id)}" ${id===p.cat?"selected":""}>${esc(n)}</option>`).join("")}</select>
+<div class="row"><button class="btn sm" id="aisay">▶ Play</button><button class="btn pri" id="aisave">Save to my book</button><button class="btn" id="aidrop">Discard</button></div></div>`}
+
+function render(){drawTabs();view.innerHTML=R[tab]();window.scrollTo?.(0,0)}
+function go(t){tab=t;if(t!=="practice")quiz=null;render()}
+
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function startQuiz(mode){const list=bookPhrases();quiz={mode,qs:shuffle(list).slice(0,10),i:0,score:0,picked:null,shown:false};makeOpts();render()}
+function makeOpts(){if(!quiz||quiz.mode==="say"||quiz.i>=quiz.qs.length)return;const p=quiz.qs[quiz.i];const pool=shuffle([...bookPhrases(),...LIB].filter((x,i,a)=>x.id!==p.id&&a.findIndex(y=>y.id===x.id)===i));quiz.opts=shuffle([p,...pool.slice(0,3)]);quiz.picked=null}
+
+function addBook(id){if(!inBook(id)){S.book.push(id);save();toast("Added to your book")}}
+function rmBook(id){const mine=S.mine.find(p=>p.id===id);const done=()=>{S.book=S.book.filter(x=>x!==id);if(mine)S.mine=S.mine.filter(p=>p.id!==id);save();render();toast(mine?"Phrase deleted":"Back in the Library")};if(mine)ask(`Delete "${mine.es}"? It's one of your own, so it will be gone for good.`,done);else done()}
+function saveMine(p){const id="u"+Date.now().toString(36);S.mine.push({...p,id});S.book.push(id);save();toast("Saved to your book")}
+
+async function aiLookup(){
+ const q=$("aiq").value.trim();if(!q||!sample||aiBusy)return;aiBusy=true;render();
+ const cats=allCats().map(c=>c[0]+" = "+c[1]).join("; ");
+ try{
+  const r=await sample.json(`You are a native speaker from Buenos Aires helping an English learner. Give the natural way a porteño would actually say this in everyday Rioplatense Spanish (use voseo, and lunfardo only when it is what people really say). Not a literal translation.
+Input: "${q.replace(/"/g,"'")}"
+Reply with JSON only: {"es": Argentine Spanish phrase, "en": natural English meaning, "std": how standard/Spain Spanish would say it, "pr": a short pronunciation or usage tip for an English speaker (e.g. ll/y sound like "sh"), "note": one short sentence on when to use it or how formal it is, "cat": the best matching id from: ${cats}}`,{modelTier:"default"});
+  if(!r||!r.es)throw 0;aiResult={es:String(r.es),en:String(r.en||""),std:String(r.std||""),pr:String(r.pr||""),note:String(r.note||""),cat:allCats().some(c=>c[0]===r.cat)?r.cat:"saludos"};
+ }catch(e){toast(e?.code==="rate_limited"?"Too many lookups, try again shortly":"Couldn't look that up")}
+ aiBusy=false;render();const i=$("aiq");if(i)i.value=q;
+}
+
+function manualForm(){$("form").innerHTML=`<div class="ai"><b>Add a phrase by hand</b>
+<label for="f_es">Argentine Spanish</label><input type="text" id="f_es" autocomplete="off">
+<label for="f_en">English</label><input type="text" id="f_en" autocomplete="off">
+<label for="f_cat">Situation</label><select id="f_cat">${allCats().map(([id,n])=>`<option value="${esc(id)}">${esc(n)}</option>`).join("")}</select>
+<label for="f_note">Note (optional)</label><input type="text" id="f_note" autocomplete="off">
+<div class="row"><button class="btn pri" id="f_save">Save</button><button class="btn" id="f_x">Cancel</button></div></div>`;$("f_es").focus()}
+
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.tab)return go(d.tab);
+ if(d.go)return go(d.go);
+ if(d.cat!==undefined){catOpen=d.cat||null;query="";return go("library")}
+ if(d.say){const p=byId(d.say);if(p)speak(p.es);return}
+ if(d.slow){const p=byId(d.slow);if(p)speak(p.es,S.accent,true);return}
+ if(d.add){addBook(d.add);return render()}
+ if(d.rm)return rmBook(d.rm);
+ if(d.mode)return startQuiz(d.mode);
+ if(d.opt!==undefined&&quiz&&quiz.picked==null){quiz.picked=+d.opt;if(quiz.opts[quiz.picked].id===quiz.qs[quiz.i].id)quiz.score++;else speak(quiz.qs[quiz.i].es);return render()}
+ if(d.knew!==undefined){if(d.knew==="1")quiz.score++;quiz.i++;quiz.shown=false;if(quiz.i>=quiz.qs.length)markDay();return render()}
+ if(d.themeSet){S.theme=d.themeSet;save();applyTheme();return render()}
+ if(d.acc){S.accent=d.acc;save();render();return speak("¿Cómo andás? Vengo de la calle Yrigoyen, ¿y vos?")}
+ switch(b.id){
+  case "next":quiz.i++;if(quiz.i>=quiz.qs.length)markDay();else makeOpts();return render();
+  case "reveal":quiz.shown=true;speak(quiz.qs[quiz.i].es);return render();
+  case "qback":quiz=null;return render();
+  case "addAll":{const l=LIB.filter(p=>p.cat===catOpen);if(l.every(p=>inBook(p.id)))S.book=S.book.filter(id=>!l.some(p=>p.id===id));else l.forEach(p=>{if(!inBook(p.id))S.book.push(p.id)});save();return render()}
+  case "aiGo":return aiLookup();
+  case "aisay":return speak(aiResult.es);
+  case "aisave":aiResult.cat=$("aicat").value;saveMine(aiResult);aiResult=null;return render();
+  case "aidrop":aiResult=null;return render();
+  case "manual":return manualForm();
+  case "f_x":$("form").innerHTML="";return;
+  case "f_save":{const es=$("f_es").value.trim(),en=$("f_en").value.trim();if(!es||!en)return toast("Add the Spanish and the English");saveMine({es,en,std:"",pr:"",note:$("f_note").value.trim(),cat:$("f_cat").value});return render()}
+  case "testv":return speak("¿Cómo andás? Vengo de la calle Yrigoyen, ¿y vos?");
+  case "exp":{const txt=JSON.stringify({app:"aprende",v:1,book:S.book,mine:S.mine,cats:S.cats});navigator.clipboard?.writeText(txt).then(()=>toast("Backup copied"),()=>{$("imp").value=txt;toast("Copy it from the box below")});return}
+  case "impGo":try{const j=JSON.parse($("imp").value);if(j.app!=="aprende")throw 0;S.book=j.book||[];S.mine=j.mine||[];S.cats=j.cats||[];save();toast("Backup restored");return render()}catch(err){return toast("That isn't an Aprendé backup")}
+  case "addcat":{const n=$("newcat").value.trim();if(!n)return;S.cats.push({id:"x"+Date.now().toString(36),name:n});save();toast("Category added");return render()}
+ }
+});
+document.addEventListener("input",e=>{
+ if(e.target.id==="q"){query=e.target.value;const pos=e.target.selectionStart;render();const i=$("q");i.focus();i.setSelectionRange(pos,pos)}
+ if(e.target.id==="rate"){S.rate=+e.target.value;save();e.target.previousElementSibling.textContent=`Playback speed: ${S.rate.toFixed(1)}×`}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="aiq")aiLookup()});
+addEventListener("claude:export",e=>e.detail.setRows("#view",LIB.map(p=>({Situation:catName(p.cat),Argentine:p.es,English:p.en,Standard:p.std,"In my book":inBook(p.id)?"yes":"no"}))));
+
+render();
+}
+</script>
+</body>
+</html>
