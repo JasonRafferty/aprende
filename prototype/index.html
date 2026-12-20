@@ -32,7 +32,11 @@ p{margin:0 0 var(--s3)}
 header.top{background:var(--sky);color:#fff;padding:var(--s5) var(--s4);position:relative;overflow:hidden}
 header.top h1{font-weight:800;font-size:var(--t5);line-height:1.05;margin:0}
 header.top p{margin:var(--s1) 0 0;font-size:var(--t1)}
-header.top .sun{position:absolute;right:-28px;top:-28px;width:140px;height:140px}
+header.top .sun{position:absolute;right:-34px;top:-38px;width:190px;height:190px}
+header.top .rays{transform-origin:0 0;animation:spin 120s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+header.top h1,header.top p,.streak{position:relative;z-index:1}
+header.top p{max-width:62%}
 .streak{display:inline-block;margin-top:var(--s3);background:rgba(0,0,0,.18);border-radius:999px;padding:var(--s1) var(--s3);font-weight:600;font-size:var(--t1)}
 main{padding:var(--s4);flex:1}
 h2{font-size:var(--t3);font-weight:800;margin:var(--s5) 0 var(--s3);line-height:1.2}
@@ -76,7 +80,7 @@ main>h2:first-child,main>.top-row:first-child h2{margin-top:0}
 .cat{text-align:left;background:var(--soft);min-height:84px;transition:background .12s}
 .cat:active{background:var(--press);transform:scale(.98)}
 .cat b{display:block;font-size:var(--t2)}
-.cat span{font-size:var(--t1);color:var(--mute)}
+.cat span{display:block;font-size:var(--t1);color:var(--mute)}
 /* inputs */
 input[type=search],input[type=text],textarea,select{width:100%;font-size:var(--t2);min-height:48px;border-radius:var(--r1);border:1px solid var(--line);background:var(--bg);padding:var(--s3)}
 textarea{min-height:80px}
@@ -107,7 +111,7 @@ nav.tabs button:active{background:var(--soft)}
 /* toast + dialog */
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s2) var(--s2) var(--s2) var(--s4);border-radius:var(--r1);font-weight:600;display:flex;align-items:center;gap:var(--s3);opacity:0;pointer-events:none;transition:opacity .15s;z-index:9;max-width:calc(100% - 32px)}
 .toast.show{opacity:1;pointer-events:auto}
-@media(prefers-reduced-motion:reduce){main{transition:none}}
+@media(prefers-reduced-motion:reduce){main{transition:none}header.top .rays{animation:none}}
 .toast button{background:none;border:0;color:var(--gold);font-weight:800;min-height:40px;padding:0 var(--s3)}
 .toast button:empty{display:none}
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:var(--s4);z-index:8}
@@ -121,9 +125,22 @@ nav.tabs button:active{background:var(--soft)}
 <body>
 <div class="app">
 <header class="top">
-<svg class="sun" viewBox="-50 -50 100 100" aria-hidden="true"><g fill="#f6b40e"><circle r="18"/><g id="rays"></g></g><circle r="18" fill="none" stroke="#c98a00" stroke-width="1.2"/><g fill="#8a5a00"><circle cx="-6" cy="-3" r="1.8"/><circle cx="6" cy="-3" r="1.8"/><path d="M-6 6 q6 5 12 0" stroke="#8a5a00" stroke-width="1.6" fill="none"/></g></svg>
+<svg class="sun" viewBox="-100 -100 200 200" aria-hidden="true">
+<defs><radialGradient id="sg" cx="-.25" cy="-.3" r="1.1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".6" stop-color="#f6b40e"/><stop offset="1" stop-color="#d9930a"/></radialGradient>
+<linearGradient id="rg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f6b40e"/><stop offset="1" stop-color="#ffd24a"/></linearGradient></defs>
+<g class="rays" fill="url(#rg)" stroke="#b9800a" stroke-width="1" stroke-linejoin="round" id="rays"></g>
+<circle r="37" fill="url(#sg)" stroke="#9a6a05" stroke-width="2"/>
+<g fill="none" stroke="#7a4f00" stroke-width="2.2" stroke-linecap="round">
+<path d="M-22 -14 q8 -7 15 -1"/><path d="M7 -15 q7 -6 15 1"/>
+<path d="M-21 -6 q6 -5 12 0 q-6 4 -12 0z" fill="#fff4cf"/><path d="M9 -6 q6 -5 12 0 q-6 4 -12 0z" fill="#fff4cf"/>
+<path d="M-1 -10 q-4 12 -1 16 q3 2 6 0"/>
+<path d="M-11 15 q11 8 22 0"/><path d="M-6 19 q6 2 12 0" stroke-width="1.6"/>
+</g>
+<g fill="#7a4f00"><circle cx="-15" cy="-6" r="2.4"/><circle cx="15" cy="-6" r="2.4"/></g>
+<g fill="#ffb02e" opacity=".55"><ellipse cx="-22" cy="7" rx="6" ry="3.5"/><ellipse cx="22" cy="7" rx="6" ry="3.5"/></g>
+</svg>
 <h1>Aprendé</h1>
-<p>Argentine Spanish, como se habla en Buenos Aires</p>
+<p id="greet">Argentine Spanish, como se habla en Buenos Aires</p>
 <span class="streak" id="streak"></span>
 </header>
 <main id="view"></main>
@@ -135,30 +152,30 @@ nav.tabs button:active{background:var(--soft)}
 <script>
 {
 const CATS=[
-["saludos","Greetings & small talk"],["cafe","Café & restaurant"],["asado","Asado & mate"],["transporte","Getting around"],["compras","Shopping & money"],["noche","Night out"],["lunfardo","Slang & insults"],["emergencias","Emergencies"],["familia","Family & friends"]];
+["saludos","Saludos","Greetings & small talk"],["cafe","En el café","Café & restaurant"],["asado","Asado y mate","Barbecue & mate"],["transporte","Moverse por la ciudad","Getting around"],["compras","De compras","Shopping & money"],["noche","Salir de noche","Night out"],["lunfardo","Lunfardo","Slang & insults"],["emergencias","Emergencias","Emergencies"],["familia","Familia y amigos","Family & friends"]];
 // [id, cat, Argentine, English, standard Spanish, pronunciation hint]
 const LIB=[
-["s1","saludos","¿Todo bien?","All good? / How's it going?","¿Qué tal?",""],
+["s1","saludos","¡Buen día!","Good morning","¡Buenos días!","Argentines say buen día, singular"],
 ["s2","saludos","¿Cómo andás?","How are you doing?","¿Cómo estás?","Voseo: andás, stress on the end"],
 ["s3","saludos","Che, ¿qué hacés?","Hey, what's up?","Oye, ¿qué haces?",""],
 ["s4","saludos","Re bien, ¿y vos?","Really good, and you?","Muy bien, ¿y tú?","vos replaces tú"],
-["s5","saludos","Mucho gusto","Nice to meet you","Mucho gusto",""],
+["s5","saludos","¿Qué onda?","What's up?","¿Qué pasa?","The classic casual greeting"],
 ["s6","saludos","¿De dónde sos?","Where are you from?","¿De dónde eres?","sos = eres"],
-["s7","saludos","Soy de Inglaterra","I'm from England","Soy de Inglaterra",""],
-["s8","saludos","Nos vemos","See you","Nos vemos",""],
+["s7","saludos","¡Buenas!","Hi! (any time of day)","¡Hola!","Short for buenos días or buenas tardes"],
+["s8","saludos","Acá andamos","Getting by / not bad","Aquí estamos","The usual answer to ¿cómo andás?"],
 ["s9","saludos","Chau, ¡suerte!","Bye, good luck!","Adiós, ¡suerte!","chau, from Italian ciao"],
 ["s10","saludos","¿Qué contás?","What's new?","¿Qué cuentas?",""],
-["s11","saludos","Dale, perfecto","OK, perfect","Vale, perfecto","dale = vale/OK"],
-["s12","saludos","Me llamo… ¿y vos cómo te llamás?","I'm called… and what's your name?","¿Y tú cómo te llamas?","llamo → \"shamo\""],
+["s11","saludos","Un beso, nos vemos","Bye, see you (lit. a kiss)","Un saludo, nos vemos","One cheek kiss to say hello and goodbye, men too"],
+["s12","saludos","Un abrazo","Take care (lit. a hug)","Un saludo","How Argentines sign off a message"],
 ["c1","cafe","¿Me traés un cortado?","Can you bring me a cortado?","¿Me traes un cortado?","traés, voseo"],
 ["c2","cafe","Un café con leche y tres medialunas","A milky coffee and three croissants","Un café con leche y tres cruasanes","medialunas, Argentine croissants"],
-["c3","cafe","La cuenta, por favor","The bill, please","La cuenta, por favor",""],
+["c3","cafe","¿Me cobrás?","Can I pay? (to the waiter)","La cuenta, por favor","cobrar = charge you; very porteño"],
 ["c4","cafe","¿Tenés mesa para dos?","Do you have a table for two?","¿Tienes mesa para dos?","tenés = tienes"],
 ["c5","cafe","¿Qué me recomendás?","What do you recommend?","¿Qué me recomiendas?",""],
 ["c6","cafe","Una porción de muzza","A slice of mozzarella pizza","Una porción de pizza de mozzarella","muzza → \"moo-sa\""],
 ["c7","cafe","Para llevar","To take away","Para llevar","llevar → \"she-var\""],
-["c8","cafe","¿Aceptan tarjeta?","Do you take card?","¿Aceptan tarjeta?",""],
-["c9","cafe","Está riquísimo","It's delicious","Está delicioso",""],
+["c8","cafe","¿Puedo pagar con Mercado Pago?","Can I pay with Mercado Pago?","¿Puedo pagar con el móvil?","Mercado Pago, the QR app everyone uses"],
+["c9","cafe","Está buenísimo","It's really good","Está delicioso",""],
 ["c10","cafe","Un vaso de agua de la canilla","A glass of tap water","Un vaso de agua del grifo","canilla = tap"],
 ["c11","cafe","Una birra bien fría","A really cold beer","Una cerveza bien fría","birra = beer"],
 ["a1","asado","¿Quién es el asador?","Who's on the grill?","¿Quién hace la barbacoa?",""],
@@ -169,7 +186,7 @@ const LIB=[
 ["a6","asado","Está jugoso, como me gusta","It's medium-rare, how I like it","Está poco hecho","jugoso = medium-rare"],
 ["a7","asado","Un aplauso para el asador","A round of applause for the griller","Un aplauso para el cocinero","An asado tradition"],
 ["a8","asado","Traé hielo, que se termina","Bring ice, it's running out","Trae hielo, que se acaba","traé, voseo command"],
-["a9","asado","¿Ponemos música?","Shall we put some music on?","¿Ponemos música?",""],
+["a9","asado","¿Hacemos una vaquita?","Shall we all chip in?","¿Ponemos dinero entre todos?","vaquita = a whip-round"],
 ["a10","asado","El mate está lavado","The mate has lost its flavour","El mate ya no tiene sabor","lavado = washed out"],
 ["a11","asado","Fernet con coca, ¿dale?","Fernet and Coke, shall we?","Fernet con cola, ¿vale?",""],
 ["t1","transporte","¿Qué bondi me deja en Palermo?","Which bus gets me to Palermo?","¿Qué autobús me lleva a Palermo?","bondi = bus"],
@@ -189,7 +206,7 @@ const LIB=[
 ["m4","compras","Estoy mirando nomás","I'm just looking","Solo estoy mirando","nomás = just"],
 ["m5","compras","¿Tenés cambio?","Do you have change?","¿Tienes cambio?",""],
 ["m6","compras","Son dos lucas","It's two thousand (pesos)","Son dos mil","luca = 1,000 pesos"],
-["m7","compras","¿Puedo pagar en efectivo?","Can I pay in cash?","¿Puedo pagar en efectivo?",""],
+["m7","compras","¿Hay descuento pagando en efectivo?","Is there a discount for cash?","¿Hay descuento si pago en efectivo?","Cash often gets 10% off in Argentina"],
 ["m8","compras","¿Lo tenés en otro talle?","Do you have it in another size?","¿Lo tienes en otra talla?","talle = clothing size"],
 ["m9","compras","¿Dónde hay un kiosco?","Where's a corner shop?","¿Dónde hay una tienda?","kiosco, the corner shop"],
 ["m10","compras","Un paquete de puchos","A packet of cigarettes","Un paquete de cigarrillos","pucho = cigarette"],
@@ -197,12 +214,12 @@ const LIB=[
 ["n1","noche","¿Salimos esta noche?","Shall we go out tonight?","¿Salimos esta noche?",""],
 ["n2","noche","Arrancamos a las doce","We'll head out at midnight","Empezamos a las doce","arrancar = start"],
 ["n3","noche","Está re lindo este lugar","This place is really nice","Este sitio es muy bonito","re = really"],
-["n4","noche","¿Bailamos?","Shall we dance?","¿Bailamos?",""],
+["n4","noche","¿Vamos a la cancha?","Shall we go to the match?","¿Vamos al estadio?","cancha = football ground"],
 ["n5","noche","Estoy en pedo","I'm drunk","Estoy borracho","Informal"],
 ["n6","noche","Qué buena onda","What good vibes","Qué buen ambiente","onda = vibe"],
 ["n7","noche","Vamos a la previa","Let's go to the pre-drinks","Vamos a beber antes de salir","previa = pre-party"],
 ["n8","noche","Me voy a casa, estoy fusilado","I'm going home, I'm knackered","Me voy a casa, estoy agotado","fusilado = exhausted"],
-["n9","noche","Invito yo","It's on me","Invito yo",""],
+["n9","noche","Hoy la pongo yo","It's on me today","Hoy invito yo",""],
 ["n10","noche","¡Qué boliche!","What a club!","¡Qué discoteca!","boliche = nightclub"],
 ["n11","noche","Tranqui, no pasa nada","Relax, no worries","Tranquilo, no pasa nada","tranqui = tranquilo"],
 ["l1","lunfardo","Boludo","Mate / idiot (depends on tone)","Tío / idiota","Friendly among friends, rude to strangers"],
@@ -218,7 +235,7 @@ const LIB=[
 ["l11","lunfardo","Es un chanta","He's a fraud / bluffer","Es un mentiroso",""],
 ["l12","lunfardo","Qué quilombo","What a mess","Qué caos",""],
 ["e1","emergencias","¡Ayuda!","Help!","¡Ayuda!",""],
-["e2","emergencias","Llamá a una ambulancia","Call an ambulance","Llama a una ambulancia","llamá → \"sha-MA\""],
+["e2","emergencias","Llamá al SAME, es el 107","Call an ambulance, it's 107","Llama a una ambulancia","SAME is the Buenos Aires ambulance service"],
 ["e3","emergencias","Me robaron el celular","My phone was stolen","Me robaron el móvil","celular = mobile phone"],
 ["e4","emergencias","¿Dónde hay una farmacia de turno?","Where's an open pharmacy?","¿Dónde hay una farmacia de guardia?","de turno = on duty"],
 ["e5","emergencias","Me siento mal","I feel ill","Me siento mal",""],
@@ -234,7 +251,7 @@ const LIB=[
 ["f4","familia","Un amigo de fierro","A rock-solid friend","Un amigo de verdad","fierro = iron"],
 ["f5","familia","¿Venís el domingo?","Are you coming on Sunday?","¿Vienes el domingo?","venís = vienes"],
 ["f6","familia","Te extraño","I miss you","Te echo de menos",""],
-["f7","familia","Te quiero mucho","I love you lots","Te quiero mucho",""],
+["f7","familia","Te quiero un montón","I love you loads","Te quiero mucho","un montón = loads"],
 ["f8","familia","Mi cuñado es un capo","My brother-in-law is a legend","Mi cuñado es un crack","capo = boss/legend"],
 ["f9","familia","Juntémonos a comer","Let's get together for a meal","Quedemos para comer","juntarse = meet up"],
 ["f10","familia","Mandale saludos a tu vieja","Say hi to your mum for me","Dale recuerdos a tu madre",""],
@@ -265,7 +282,7 @@ const today=()=>fmt(new Date());
 const I={play:'<path d="M7 4.5v15l12-7.5z"/>',slow:'<path d="M7 4.5v15l12-7.5z"/><path d="M3 4v16"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 12.5l4.5 4.5L19 7"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>'};
 const ic=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 
-$("rays").innerHTML=Array.from({length:16},(_,i)=>`<path transform="rotate(${i*22.5})" d="${i%2?"M-3 -20 Q0 -34 3 -20":"M-4 -20 L0 -40 L4 -20"}"/>`).join("");
+$("rays").innerHTML=Array.from({length:32},(_,i)=>`<path transform="rotate(${i*11.25})" d="${i%2?"M-3.5 -38 C-9 -50 4 -56 -2 -66 C6 -58 -2 -50 5 -42 C7 -60 1 -70 2 -80 C-4 -70 3 -58 -3.5 -38Z":"M-4.5 -38 L0 -96 L4.5 -38Z"}"/>`).join("");
 
 const applyTheme=()=>{const r=document.documentElement;r.classList.remove("light","dark");if(S.theme!=="auto")r.classList.add(S.theme)};
 applyTheme();
@@ -273,6 +290,7 @@ applyTheme();
 const markDay=()=>{const t=today();if(!S.days.includes(t)){S.days.push(t);S.days=S.days.slice(-400);save()}drawStreak()};
 const drawStreak=()=>{let n=0;const d=new Date();if(!S.days.includes(fmt(d)))d.setDate(d.getDate()-1);while(S.days.includes(fmt(d))){n++;d.setDate(d.getDate()-1)}$("streak").textContent=n?`${n} day streak`:"Practise today to start a streak"};
 drawStreak();
+{const h=new Date().getHours();$("greet").textContent=(h<5?"¡Buenas noches, che!":h<13?"¡Buen día, che!":h<20?"¡Buenas tardes, che!":"¡Buenas noches, che!")+" ¿Qué aprendemos hoy?"}
 
 // toast with optional undo
 let tt,undoFn=null;
@@ -314,9 +332,9 @@ home(){const p=potd(),n=S.book.length;
  return `<div class="hero"><div class="lbl">Phrase of the day</div><div class="es">${esc(p.es)}</div><div>${esc(p.en)}</div>${p.pr?`<div class="meta"><span><b>Tip:</b> ${esc(p.pr)}</span></div>`:""}<div class="row">${playBtns(p.id)}${bookBtn(p.id)}</div></div>
  <h2>Your book</h2>
  ${n>=2?`<p>${n} phrases ready to practise.</p><button class="btn pri wide" data-go="practice">¡Dale! Start practising</button>`:`<p>${n?"1 phrase so far. Add one more to start practising.":"Your book is empty. Pick phrases from the Library to start."}</p><button class="btn pri wide" data-go="library">Browse the Library</button>`}
- <h2>Situations</h2><div class="cats">${CATS.map(([id,name])=>{const t=LIB.filter(p=>p.cat===id),m=t.filter(p=>inBook(p.id)).length;return `<button class="cat" data-cat="${id}"><b>${name}</b><span>${m} of ${t.length} in your book</span></button>`}).join("")}</div>`},
+ <h2>Situations</h2><div class="cats">${CATS.map(([id,name])=>{const t=LIB.filter(p=>p.cat===id),m=t.filter(p=>inBook(p.id)).length;return `<button class="cat" data-cat="${id}"><b>${name}</b><span>${CATS.find(c=>c[0]===id)[2]}</span><span>${m} of ${t.length} in your book</span></button>`}).join("")}</div>`},
 library(){
- return `<h2>Library</h2><input type="search" id="q" placeholder="Search English or Spanish" value="${esc(query)}" aria-label="Search phrases" enterkeyhint="search" autocomplete="off">
+ return `<h2>La biblioteca</h2><p class="mute">Frases de todos los días, como se dicen en Argentina. Everyday phrases, the way Argentines say them.</p><input type="search" id="q" placeholder="Search English or Spanish" value="${esc(query)}" aria-label="Search phrases" enterkeyhint="search" autocomplete="off">
  <div class="chips" role="tablist"><button class="btn ${catOpen?"":"on"}" data-cat="" role="tab" aria-selected="${!catOpen}">All</button>${CATS.map(([id,n])=>`<button class="btn ${catOpen===id?"on":""}" data-cat="${id}" role="tab" aria-selected="${catOpen===id}">${n}</button>`).join("")}</div>
  <p class="swipe-tip" style="margin:0 0 var(--s3)">Swipe a phrase right to add it. Swipe the screen sideways to change tab.</p><div id="libList">${libList()}</div>`},
 mybook(){
@@ -370,7 +388,7 @@ function aiCard(){const p=aiResult;return `<div class="card" style="margin:var(-
 function render(){drawTabs();view.innerHTML=R[tab]()}
 function go(t){scrolls[tab]=window.scrollY;tab=t;if(t!=="practice")quiz=null;render();window.scrollTo(0,scrolls[t]||0)}
 // update one phrase's controls in place, so nothing moves
-function refreshPhrase(id){document.querySelectorAll(`[data-card="${CSS.escape(id)}"] .btn.add`).forEach(b=>b.outerHTML=bookBtn(id));const h=document.querySelector(".hero .btn.add");if(h&&tab==="home")h.outerHTML=bookBtn(id);if(tab==="home")document.querySelectorAll(".cat").forEach(c=>{const t=LIB.filter(p=>p.cat===c.dataset.cat);c.querySelector("span").textContent=`${t.filter(p=>inBook(p.id)).length} of ${t.length} in your book`})}
+function refreshPhrase(id){document.querySelectorAll(`[data-card="${CSS.escape(id)}"] .btn.add`).forEach(b=>b.outerHTML=bookBtn(id));const h=document.querySelector(".hero .btn.add");if(h&&tab==="home")h.outerHTML=bookBtn(id);if(tab==="home")document.querySelectorAll(".cat").forEach(c=>{const t=LIB.filter(p=>p.cat===c.dataset.cat);c.querySelector("span:last-child").textContent=`${t.filter(p=>inBook(p.id)).length} of ${t.length} in your book`})}
 
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 function startQuiz(mode){quiz={mode,qs:shuffle(bookPhrases()).slice(0,10),i:0,score:0,picked:null,shown:false};makeOpts();render();window.scrollTo(0,0)}
