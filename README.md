@@ -1,3 +1,39 @@
 # Aprendé
 
-Personal PWA for learning Argentinian (Rioplatense) Spanish: voseo, lunfardo and everyday phrases.
+A phone-first phrasebook PWA for learning **Argentinian (Rioplatense) Spanish**: voseo, lunfardo and everyday phrases.
+
+- **La biblioteca:** 102 hand-picked Argentine phrases in 9 situations, each with the standard-Spanish version and a tip
+- **My Book:** pick the phrases you want (tap, or swipe right); your own categories
+- **How do Argentines say…?** ChatGPT gives the natural porteño way to say anything, not a literal translation
+- **Check with ChatGPT** for phrases you add by hand; **Explain more** on any phrase (saved after the first time)
+- **Audio** in an Argentine, Spain, Mexican or neutral accent with the phone's voices, normal or slow
+- **Practise:** Spanish → English, English → Spanish, or say it out loud; rounds resume after closing the app; daily streak
+- Your book lives on the server and on the phone: works offline, syncs when back online; JSON backup in Settings
+- Touch: swipe between tabs, edge-swipe back, hold a phrase for options, pull Home down for a new phrase
+
+AI runs through the **Codex CLI signed in with your ChatGPT account**: no API key needed.
+`prototype/` holds the original single-file prototype.
+
+## Run locally
+
+```sh
+codex login              # once, sign in with your ChatGPT account
+cp .env.example .env
+npm install
+npm run build && npm start      # http://localhost:3710
+npm run dev                     # Vite on :5174 with API proxy
+```
+
+## Deploy (Mac mini)
+
+```sh
+ssh macmini
+git clone git@github.com:JasonRafferty/aprende.git ~/apps/aprende   # first time
+cd ~/apps/aprende && git pull
+docker compose -f compose.server.yml up -d --build
+docker exec -it aprende codex login --device-auth   # once: sign in with ChatGPT
+```
+
+Then add a public hostname `aprende.jrapp.co.uk -> http://aprende:80` to the existing jrapp Cloudflare tunnel.
+
+Stack: React + Vite PWA, Hono on Node 24, built-in `node:sqlite`, Codex CLI (ChatGPT sign-in).

@@ -1,0 +1,25 @@
+name: aprende
+services:
+  aprende:
+    build: .
+    container_name: aprende
+    restart: unless-stopped
+    environment:
+      PORT: 80
+      DB_PATH: /data/aprende.db
+    ports:
+      - "192.168.0.35:3710:80"   # LAN access
+    volumes:
+      - aprende-data:/data
+      - codex-auth:/root/.codex  # ChatGPT sign-in: docker exec -it aprende codex login --device-auth
+    networks:
+      - cloudflare_tunnel        # jrapp tunnel -> http://aprende:80
+
+volumes:
+  aprende-data:
+  codex-auth:
+
+networks:
+  cloudflare_tunnel:
+    external: true
+    name: jrapp-remote-access_default

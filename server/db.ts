@@ -1,0 +1,69 @@
+import { DatabaseSync } from 'node:sqlite'
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+import type { Cat, Explanation, Op, Phrase, ServerState } from '../shared/types.ts'
+
+const path = process.env.DB_PATH ?? './data/aprende.db'
+mkdirSync(dirname(path), { recursive: true })
+const db = new DatabaseSync(path)
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  CREATE TABLE IF NOT EXISTS book (phrase_id TEXT PRIMARY KEY, added INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS mine (id TEXT PRIMARY KEY, json TEXT NOT NULL, created INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS cats (id TEXT PRIMARY KEY, name TEXT NOT NULL, created INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY);
+  CREATE TABLE IF NOT EXISTS explanations (phrase_id TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL);
+`)
+
+export function state(): ServerState {
+  return {
+    book: db.prepare('SELECT phrase_id FROM book ORDER BY added').all().map((r) => String(r.phrase_id)),
+    mine: db.prepare('SELECT json FROM mine ORDER BY created').all().map((r) => JSON.parse(String(r.json)) as Phrase),
+    cats: db.prepare('SELECT id, name FROM cats ORDER BY created').all().map((r) => ({ id: String(r.id), name: String(r.name) })),
+    days: db.prepare('SELECT day FROM days ORDER BY day').all().map((r) => String(r.day)),
+  }
+}
+
+const addBook = (id: string, ts: number) => db.prepare('INSERT OR IGNORE INTO book (phrase_id, added) VALUES (?, ?)').run(id, ts)
+const saveMine = (p: Phrase, ts: number) => db.prepare('INSERT OR REPLACE INTO mine (id, json, created) VALUES (?, ?, ?)').run(p.id, JSON.stringify(p), ts)
+const saveCat = (c: Cat, ts: number) => db.prepare('INSERT OR REPLACE INTO cats (id, name, created) VALUES (?, ?, ?)').run(c.id, c.name, ts)
+
+/** Applies the phone's changes in order. Every op is safe to apply twice. */
+export function apply(ops: Op[]) {
+  db.exec('BEGIN')
+  try {
+    for (const o of ops) {
+      switch (o.t) {
+        case 'add': addBook(o.id, o.ts); break
+        case 'remove': db.prepare('DELETE FROM book WHERE phrase_id = ?').run(o.id); break
+        case 'mine': saveMine(o.phrase, o.ts); addBook(o.phrase.id, o.ts); break
+        case 'unmine':
+          db.prepare('DELETE FROM mine WHERE id = ?').run(o.id)
+          db.prepare('DELETE FROM book WHERE phrase_id = ?').run(o.id)
+          db.prepare('DELETE FROM explanations WHERE phrase_id = ?').run(o.id)
+          break
+        case 'cat': saveCat(o.cat, o.ts); break
+        case 'day': db.prepare('INSERT OR IGNORE INTO days (day) VALUES (?)').run(o.day); break
+        case 'restore':
+          db.exec('DELETE FROM book; DELETE FROM mine; DELETE FROM cats;')
+          o.cats.forEach((c, i) => saveCat(c, o.ts + i))
+          o.mine.forEach((p, i) => saveMine(p, o.ts + i))
+          o.book.forEach((id, i) => addBook(id, o.ts + i))
+          break
+      }
+    }
+    db.exec('COMMIT')
+  } catch (e) {
+    db.exec('ROLLBACK')
+    throw e
+  }
+}
+
+export function getExplanation(id: string): Explanation | undefined {
+  const r = db.prepare('SELECT json FROM explanations WHERE phrase_id = ?').get(id)
+  return r ? (JSON.parse(String(r.json)) as Explanation) : undefined
+}
+
+export function saveExplanation(e: Explanation) {
+  db.prepare('INSERT OR REPLACE INTO explanations (phrase_id, json, updated) VALUES (?, ?, ?)').run(e.phraseId, JSON.stringify(e), e.updatedAt)
+}
