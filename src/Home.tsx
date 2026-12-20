@@ -1,6 +1,7 @@
-import { CATS, LIBRARY } from '../shared/phrases.ts'
+import { LIBRARY } from '../shared/phrases.ts'
 import type { Phrase } from '../shared/types.ts'
-import { BookButton, PlayButtons } from './phrase.tsx'
+import { Icon } from './icons.tsx'
+import { add, remove, say } from './phrase.tsx'
 import { bookPhrases, today, useStore } from './store.ts'
 
 export function phraseOfTheDay(book: Phrase[]): Phrase {
@@ -10,49 +11,32 @@ export function phraseOfTheDay(book: Phrase[]): Phrase {
   return pool[h % pool.length]
 }
 
-export function Home({ go, pick, openCat }: { go: (t: string) => void; pick: Phrase | null; openCat: (id: string) => void }) {
+/** One thing: today's phrase, big. */
+export function Home({ go, pick }: { go: (t: string) => void; pick: Phrase | null }) {
   const s = useStore()
   const p = pick ?? phraseOfTheDay(bookPhrases(s))
-  const n = s.book.length
+  const inB = s.book.includes(p.id)
+  const running = s.quiz && s.quiz.i < s.quiz.ids.length
+  const canPractise = s.book.length >= 2
   return (
-    <>
+    <div className="today">
       <div className="hero" data-card={p.id}>
         <div className="lbl">Phrase of the day</div>
         <div className="es">{p.es}</div>
-        <div>{p.en}</div>
-        {p.pr && <div className="meta"><span><b>Tip:</b> {p.pr}</span></div>}
-        <div className="row"><PlayButtons p={p} /><BookButton id={p.id} /></div>
+        <div className="en">{p.en}</div>
+        <div className="hero-actions">
+          <button className="btn play-big" aria-label="Play" onClick={() => say(p.es)}><Icon n="play" /></button>
+          <button className={`btn icon round ${inB ? 'on' : ''}`} aria-label={inB ? 'In my book' : 'Add to my book'} aria-pressed={inB}
+            onClick={() => (inB ? remove(p.id) : add(p.id))}><Icon n={inB ? 'check' : 'plus'} /></button>
+        </div>
       </div>
-      {s.quiz && s.quiz.i < s.quiz.ids.length && (
-        <>
-          <h2>Round in progress</h2>
-          <p>Question {s.quiz.i + 1} of {s.quiz.ids.length} · Score {s.quiz.score}</p>
-          <button className="btn pri wide" onClick={() => go('practice')}>Carry on practising</button>
-        </>
+      {running ? (
+        <button className="btn pri wide big" onClick={() => go('practice')}>Carry on practising · {s.quiz!.i + 1}/{s.quiz!.ids.length}</button>
+      ) : canPractise ? (
+        <button className="btn pri wide big" onClick={() => go('practice')}>¡Dale! Practise</button>
+      ) : (
+        <button className="btn pri wide big" onClick={() => go('library')}>Pick your first phrases</button>
       )}
-      {!(s.quiz && s.quiz.i < s.quiz.ids.length) && (
-        <>
-          <h2>Your book</h2>
-          {n >= 2 ? (
-            <><p>{n} phrases ready to practise.</p><button className="btn pri wide" onClick={() => go('practice')}>¡Dale! Start practising</button></>
-          ) : (
-            <><p>{n ? '1 phrase so far. Add one more to start practising.' : 'Your book is empty. Pick phrases from the Library to start.'}</p>
-              <button className="btn pri wide" onClick={() => go('library')}>Browse the Library</button></>
-          )}
-        </>
-      )}
-      <h2>Situations</h2>
-      <div className="cats">
-        {CATS.map((c) => {
-          const all = LIBRARY.filter((p) => p.cat === c.id)
-          const m = all.filter((p) => s.book.includes(p.id)).length
-          return (
-            <button className="cat" key={c.id} onClick={() => openCat(c.id)}>
-              <b>{c.name}</b><span>{c.en}</span><span>{m} of {all.length} in your book</span>
-            </button>
-          )
-        })}
-      </div>
-    </>
+    </div>
   )
 }

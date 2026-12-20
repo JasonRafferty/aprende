@@ -1,67 +1,76 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Phrase } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
 import { Meta, PhraseCard, say } from './phrase.tsx'
 import { allCats, bookPhrases, checkPhrase, lookup, saveMine, useStore } from './store.ts'
-import { buzz, toast } from './ui.tsx'
+import { buzz, closeSheet, openSheet, toast } from './ui.tsx'
 
 type Draft = Omit<Phrase, 'id'>
 
+/** Your phrases. Adding new ones lives behind the floating + button. */
 export function MyBook({ go }: { go: (t: string) => void }) {
+  const s = useStore()
+  const list = bookPhrases(s)
+  const groups = allCats(s).map((c) => [c.name, list.filter((p) => p.cat === c.id)] as const).filter(([, ps]) => ps.length)
+  return (
+    <>
+      <div className="bar-row">
+        <h2>My Book</h2>
+        {list.length >= 2 && <button className="btn ghost" onClick={() => go('practice')}>Practise</button>}
+      </div>
+      {groups.length ? groups.map(([name, ps]) => (
+        <section key={name}><h3 className="group">{name}</h3>{ps.map((p) => <PhraseCard key={p.id} p={p} />)}</section>
+      )) : (
+        <div className="empty">
+          <p>Nothing here yet.</p>
+          <button className="btn pri" onClick={() => go('library')}>Browse the Library</button>
+        </div>
+      )}
+      {createPortal(<button className="fab" aria-label="Add a phrase" onClick={() => openSheet(<AddSheet />)}><Icon n="plus" /></button>, document.body)}
+      <div className="fab-space" />
+    </>
+  )
+}
+
+/** "How do Argentines say...?" plus adding by hand, in a bottom sheet. */
+function AddSheet() {
   const s = useStore()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [found, setFound] = useState<Draft | null>(null)
   const [manual, setManual] = useState(false)
-  const inp = useRef<HTMLInputElement>(null)
-
+  const aiOk = s.aiReady && s.online
   const find = async () => {
     const t = text.trim()
-    if (!t) { inp.current?.focus(); return toast('Type a phrase first') }
-    if (busy) return
-    setBusy(true); setFound(null); setManual(false)
+    if (!t || busy) return
+    setBusy(true); setFound(null)
     try {
       const { id: _id, ...r } = await lookup(t)
       setFound(r)
     } catch (e) {
-      toast((e as Error).message.includes('fetch') ? "You're offline. Try again when connected" : "Couldn't look that up. Try again")
+      toast((e as Error).message.includes('fetch') ? "You're offline" : "Couldn't look that up. Try again")
     } finally {
       setBusy(false)
     }
   }
-
-  const list = bookPhrases(s)
-  const groups = allCats(s).map((c) => [c.name, list.filter((p) => p.cat === c.id)] as const).filter(([, ps]) => ps.length)
-  const aiOk = s.aiReady && s.online
-
+  if (manual) return <><h3>Add your own</h3><Manual aiOk={aiOk} onDone={closeSheet} /></>
   return (
     <>
-      <h2>My Book</h2>
-      <div className="panel">
-        <b>How do Argentines say…?</b>
-        <p className="mute" style={{ margin: 'var(--s1) 0 0' }}>Type it in English or Spanish. ChatGPT gives you the Rioplatense way to say it, not a word-for-word translation.</p>
-        <input ref={inp} type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. I'm running late"
-          autoComplete="off" enterKeyHint="go" aria-label="Phrase to look up" style={{ marginTop: 'var(--s3)' }}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void find() } }} />
-        <div className="row">
-          <button className={`btn ${manual || found ? '' : 'pri'} ${busy ? 'busy' : ''}`} onClick={find} disabled={!aiOk}>
-            {busy ? <><span className="spin" />Looking it up…</> : <><Icon n="spark" />Find the Argentine version</>}
+      <h3>How do Argentines say…?</h3>
+      <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Type it in English"
+        autoComplete="off" enterKeyHint="go" aria-label="Phrase to look up" autoFocus
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void find() } }} style={{ marginTop: 'var(--s3)' }} />
+      {!found && (
+        <div className="list">
+          <button className={`btn pri ${busy ? 'busy' : ''}`} onClick={find} disabled={!aiOk || !text.trim()}>
+            {busy ? <><span className="spin" />Asking ChatGPT…</> : <><Icon n="spark" />Find it</>}
           </button>
-          <button className="btn" onClick={() => { setManual(true); setFound(null) }}><Icon n="pen" />Add by hand</button>
-        </div>
-        {!aiOk && <p className="hint">{s.online ? 'ChatGPT isn’t signed in on the server yet.' : 'You’re offline.'} You can still add phrases by hand.</p>}
-        {found && <Found d={found} onDone={() => { setFound(null); setText('') }} />}
-        {manual && <Manual aiOk={aiOk} onDone={() => setManual(false)} />}
-      </div>
-      {groups.length ? groups.map(([name, ps]) => (
-        <section key={name}><h2>{name}</h2>{ps.map((p) => <PhraseCard key={p.id} p={p} />)}</section>
-      )) : (
-        <div className="empty">
-          <h2>Your book is empty</h2>
-          <p>Pick phrases from the Library, or look one up above.</p>
-          <button className="btn pri" onClick={() => go('library')}>Browse the Library</button>
+          <button className="btn ghost" onClick={() => setManual(true)}>I'll type it myself</button>
         </div>
       )}
+      {!aiOk && <p className="hint">{s.online ? 'ChatGPT isn’t connected right now.' : 'You’re offline.'}</p>}
+      {found && <Found d={found} onDone={() => { setFound(null); setText(''); closeSheet() }} />}
     </>
   )
 }

@@ -59,22 +59,38 @@ export function Meta({ p }: { p: Partial<Phrase> }) {
   return rows.length ? <div className="meta">{rows}</div> : null
 }
 
-/** A phrase. In the library it has Add/In my book; in My Book it has Remove/Delete. */
+/** A phrase: Spanish and English only. Tap to open the details. */
 export function PhraseCard({ p, lib }: { p: Phrase; lib?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const s = useStore()
   const mine = isMine(p.id)
+  const inB = s.book.includes(p.id)
   return (
-    <div className="card" data-card={p.id}>
-      <div className="es">{p.es}</div>
-      <div className="en">{p.en}</div>
-      <Meta p={p} />
-      <div className="row">
-        <PlayButtons p={p} />
-        {lib ? <BookButton id={p.id} /> : (
-          <button className="btn ghost" style={{ marginLeft: 'auto' }} onClick={() => remove(p.id)}>
-            <Icon n={mine ? 'trash' : 'x'} />{mine ? 'Delete' : 'Remove'}
-          </button>
+    <div className={`card ${open ? 'open' : ''}`} data-card={p.id}>
+      <div className="line" role="button" tabIndex={0} aria-expanded={open}
+        onClick={() => setOpen(!open)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpen(!open))}>
+        <div className="txt">
+          <div className="es">{p.es}</div>
+          <div className="en">{p.en}</div>
+        </div>
+        <button className="btn icon round" aria-label="Play" onClick={(e) => { e.stopPropagation(); say(p.es) }}><Icon n="play" /></button>
+        {lib && (
+          <button className={`btn icon round ${inB ? 'on' : ''}`} aria-label={inB ? 'In my book' : 'Add to my book'} aria-pressed={inB}
+            onClick={(e) => { e.stopPropagation(); inB ? remove(p.id) : add(p.id) }}><Icon n={inB ? 'check' : 'plus'} /></button>
         )}
       </div>
+      {open && (
+        <div className="more">
+          <Meta p={p} />
+          <div className="row">
+            <button className="btn" onClick={() => say(p.es, true)}><Icon n="slow" />Slowly</button>
+            <button className="btn" onClick={() => openSheet(<Explain p={p} />)} disabled={!s.aiReady && !s.explanations[p.id]}><Icon n="info" />Explain</button>
+            {inB && !lib && (
+              <button className="btn ghost" onClick={() => remove(p.id)}><Icon n={mine ? 'trash' : 'x'} />{mine ? 'Delete' : 'Remove'}</button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -11,30 +11,27 @@ import { Settings } from './Settings.tsx'
 import { getState, inBook, streak, useStore } from './store.ts'
 import { Sheet, Toast, buzz, closeSheet, sheetOpen } from './ui.tsx'
 
-const TABS: [string, string, IconName][] = [
-  ['home', 'Home', 'home'], ['library', 'Library', 'library'], ['mybook', 'My Book', 'book'], ['practice', 'Practise', 'star'], ['settings', 'Settings', 'cog'],
-]
+const TABS: [string, string, IconName][] = [['home', 'Home', 'home'], ['library', 'Library', 'library'], ['mybook', 'My Book', 'book']]
 const ORDER = TABS.map((t) => t[0])
-
-const greeting = () => {
-  const h = new Date().getHours()
-  return (h < 5 ? '¡Buenas noches, che!' : h < 13 ? '¡Buen día, che!' : h < 20 ? '¡Buenas tardes, che!' : '¡Buenas noches, che!') + ' ¿Qué aprendemos hoy?'
-}
+/** Screens opened from a button, with a back arrow (not in the tab bar). */
+const PAGES = ['practice', 'settings']
+const ALL = [...ORDER, ...PAGES]
 const rubber = (x: number, lim: number) => Math.sign(x) * lim * (1 - 1 / ((Math.abs(x) / lim) * 0.55 + 1))
 
 export function App() {
   const s = useStore()
-  const [tab, setTab] = useState(() => (location.hash.slice(1) && ORDER.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home'))
+  const [tab, setTab] = useState(() => (location.hash.slice(1) && ALL.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home'))
   const [dir, setDir] = useState<'in-r' | 'in-l' | ''>('')
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<string | null>(null)
   const [pick, setPick] = useState<Phrase | null>(null)
+  const [searching, setSearching] = useState(false)
   const main = useRef<HTMLElement>(null)
   const ptr = useRef<HTMLDivElement>(null)
   const scrolls = useRef<Record<string, number>>({})
   const hist = useRef<string[]>([])
-  const nav = useRef({ tab, cat })
-  nav.current = { tab, cat }
+  const nav = useRef({ tab, cat, searching })
+  nav.current = { tab, cat, searching }
 
   // theme
   useEffect(() => {
@@ -49,13 +46,16 @@ export function App() {
     if (!fromBack) hist.current = [...hist.current.slice(-29), cur]
     scrolls.current[cur] = scrollY
     closeSheet()
-    setDir(ORDER.indexOf(t) > ORDER.indexOf(cur) ? 'in-r' : 'in-l')
+    const rank = (x: string) => (PAGES.includes(x) ? 99 : ORDER.indexOf(x))
+    setDir(fromBack || rank(t) < rank(cur) ? 'in-l' : 'in-r')
     setTab(t)
     history.replaceState(null, '', `#${t}`)
   }
   const back = () => {
     if (sheetOpen()) return closeSheet()
+    if (nav.current.tab === 'library' && nav.current.searching) { setSearching(false); setQuery(''); return }
     if (nav.current.tab === 'library' && nav.current.cat) return setCat(null)
+    if (PAGES.includes(nav.current.tab) && !hist.current.length) return go('home', true)
     const t = hist.current.pop()
     if (t) go(t, true)
   }
@@ -121,7 +121,7 @@ export function App() {
         g.card.style.transform = `translateX(${x < 90 ? x : 90 + rubber(x - 90, 40)}px)`
       } else if (g.k === 'page') {
         const i = ORDER.indexOf(tab)
-        const end = (dx > 0 && i === 0 && !g.edge) || (dx < 0 && i === ORDER.length - 1)
+        const end = i < 0 ? !(g.edge && dx > 0) : (dx > 0 && i === 0 && !g.edge) || (dx < 0 && i === ORDER.length - 1)
         view.classList.remove('in-r', 'in-l')
         view.style.transition = 'none'
         view.style.transform = `translateX(${end ? rubber(dx, 30) : dx * 0.45}px)`
@@ -159,6 +159,7 @@ export function App() {
       if (G.edge && dx > 0) return backRef.current()
       const tab = nav.current.tab, q = getState().quiz
       if (tab === 'practice' && q && q.i < q.ids.length && dx < 0 && q.picked != null) return nextQuestion()
+      if (PAGES.includes(tab)) return settle(view)
       const j = ORDER.indexOf(tab) + (dx < 0 ? 1 : -1)
       if (j < 0 || j >= ORDER.length) return settle(view)
       goRef.current(ORDER[j])
@@ -202,7 +203,8 @@ export function App() {
   }, [])
 
   const n = streak(s)
-  const openCat = (id: string) => { setCat(id); setQuery(''); go('library') }
+  const page = PAGES.includes(tab)
+  const navTab = page ? hist.current.filter((h) => ORDER.includes(h)).at(-1) ?? 'home' : tab
 
   return (
     <>
@@ -210,14 +212,20 @@ export function App() {
         <header className="top">
           <Sun className="sun" spin />
           <h1>Aprendé</h1>
-          <p>{greeting()}</p>
-          <span className="streak">{n ? `${n} day streak` : 'Practise today to start a streak'}</span>
-          {!s.online && <span className="streak offline">Offline</span>}
+          {!s.online && <span className="pill">Offline</span>}
+          {n > 0 && <span className="streak" aria-label={`${n} day streak`}><Icon n="flame" />{n}</span>}
+          <button className="gear" aria-label="Settings" onClick={() => go('settings')}><Icon n="cog" /></button>
         </header>
         <div className="ptr" ref={ptr} />
         <main ref={main}>
-          {tab === 'home' && <Home go={go} pick={pick} openCat={openCat} />}
-          {tab === 'library' && <Library query={query} setQuery={setQuery} cat={cat} setCat={setCat} go={go} />}
+          {page && (
+            <div className="bar-row">
+              <button className="btn ghost back" aria-label="Back" onClick={back}><Icon n="back" /></button>
+              <h2>{tab === 'practice' ? 'Practise' : 'Settings'}</h2>
+            </div>
+          )}
+          {tab === 'home' && <Home go={go} pick={pick} />}
+          {tab === 'library' && <Library query={query} setQuery={setQuery} cat={cat} setCat={setCat} searching={searching} setSearching={setSearching} go={go} />}
           {tab === 'mybook' && <MyBook go={go} />}
           {tab === 'practice' && <Practice go={go} />}
           {tab === 'settings' && <Settings />}
@@ -226,7 +234,8 @@ export function App() {
       <nav className="tabs">
         <div>
           {TABS.map(([id, label, icon]) => (
-            <button key={id} className={tab === id ? 'act' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
+            <button key={id} className={navTab === id && !page ? 'act' : ''} aria-current={tab === id ? 'page' : undefined}
+              onClick={() => { if (id === 'library' && tab === 'library') { setCat(null); setSearching(false) } go(id) }}>
               <Icon n={icon} />{label}
             </button>
           ))}

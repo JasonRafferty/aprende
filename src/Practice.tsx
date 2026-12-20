@@ -47,7 +47,7 @@ export function Practice({ go }: { go: (t: string) => void }) {
   if (list.length < 2 && !q)
     return (
       <>
-        <h2>Practise</h2>
+        
         <div className="empty">
           <h2>Not enough phrases yet</h2>
           <p>Add at least 2 phrases to your book to start practising.</p>
@@ -59,7 +59,7 @@ export function Practice({ go }: { go: (t: string) => void }) {
   if (!q)
     return (
       <>
-        <h2>Practise</h2>
+        
         <p className="mute">{list.length} phrases in your book. Rounds of up to 10.</p>
         <div className="opts">
           <button onClick={() => startQuiz('es')}>Spanish → English<br /><span className="mute">Pick the meaning</span></button>

@@ -29,7 +29,6 @@ export function Settings() {
 
   return (
     <>
-      <h2>Settings</h2>
       <label>Theme</label>
       <div className="seg">
         {([['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']] as [Theme, string][]).map(([v, l]) => (

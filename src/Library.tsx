@@ -1,57 +1,93 @@
+import { useEffect, useRef } from 'react'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
 import { Icon } from './icons.tsx'
 import { PhraseCard } from './phrase.tsx'
-import { addBook, catName, getState, removeBook, useStore } from './store.ts'
+import { addBook, getState, removeBook, useStore } from './store.ts'
 import { buzz, toast } from './ui.tsx'
 
-export function Library({ query, setQuery, cat, setCat, go }: {
-  query: string; setQuery: (q: string) => void; cat: string | null; setCat: (c: string | null) => void; go: (t: string) => void
+/** Nine situation tiles; tap one to see its phrases. Search sits behind an icon. */
+export function Library({ query, setQuery, cat, setCat, searching, setSearching, go }: {
+  query: string; setQuery: (q: string) => void; cat: string | null; setCat: (c: string | null) => void
+  searching: boolean; setSearching: (b: boolean) => void; go: (t: string) => void
 }) {
   const s = useStore()
+  const inp = useRef<HTMLInputElement>(null)
   const q = query.trim().toLowerCase()
-  let list = cat ? LIBRARY.filter((p) => p.cat === cat) : LIBRARY
-  if (q) list = list.filter((p) => `${p.es} ${p.en} ${p.std}`.toLowerCase().includes(q))
-  const missing = list.filter((p) => !s.book.includes(p.id)).map((p) => p.id)
+  useEffect(() => {
+    if (!cat) return
+    try {
+      if (localStorage.getItem('ap.hint')) return
+      localStorage.setItem('ap.hint', '1')
+    } catch { return }
+    setTimeout(() => toast('Tip: tap a phrase for more, swipe right to add it'), 600)
+  }, [cat])
 
-  const toggleAll = () => {
-    buzz(12)
-    if (missing.length) {
-      missing.forEach(addBook)
-      toast(`Added ${missing.length} to your book`, () => missing.forEach(removeBook))
-    } else {
-      const before = getState().book.filter((id) => list.some((p) => p.id === id))
-      before.forEach(removeBook)
-      toast('Removed from your book', () => before.forEach(addBook))
+  if (searching) {
+    const list = q ? LIBRARY.filter((p) => `${p.es} ${p.en} ${p.std}`.toLowerCase().includes(q)) : []
+    return (
+      <>
+        <div className="bar-row">
+          <input ref={inp} autoFocus type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search English or Spanish"
+            aria-label="Search phrases" enterKeyHint="search" autoComplete="off" onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+          <button className="btn ghost" onClick={() => { setSearching(false); setQuery('') }}>Cancel</button>
+        </div>
+        {list.map((p) => <PhraseCard key={p.id} p={p} lib />)}
+        {q && !list.length && (
+          <div className="empty">
+            <p>Nothing for "{query}".</p>
+            <button className="btn pri" onClick={() => go('mybook')}>Ask ChatGPT instead</button>
+          </div>
+        )}
+      </>
+    )
+  }
+
+  if (cat) {
+    const c = CATS.find((x) => x.id === cat)!
+    const list = LIBRARY.filter((p) => p.cat === cat)
+    const missing = list.filter((p) => !s.book.includes(p.id)).map((p) => p.id)
+    const toggleAll = () => {
+      buzz(12)
+      if (missing.length) {
+        missing.forEach(addBook)
+        toast(`Added ${missing.length}`, () => missing.forEach(removeBook))
+      } else {
+        const ids = getState().book.filter((id) => list.some((p) => p.id === id))
+        ids.forEach(removeBook)
+        toast('Removed', () => ids.forEach(addBook))
+      }
     }
+    return (
+      <>
+        <div className="bar-row">
+          <button className="btn ghost back" onClick={() => setCat(null)} aria-label="Back to situations"><Icon n="back" /></button>
+          <h2>{c.name}</h2>
+          <button className="btn ghost" onClick={toggleAll}>{missing.length ? 'Add all' : 'Remove all'}</button>
+        </div>
+        {list.map((p) => <PhraseCard key={p.id} p={p} lib />)}
+      </>
+    )
   }
 
   return (
     <>
-      <h2>La biblioteca</h2>
-      <p className="mute">Frases de todos los días, como se dicen en Argentina. Everyday phrases, the way Argentines say them.</p>
-      <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search English or Spanish"
-        aria-label="Search phrases" enterKeyHint="search" autoComplete="off" onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-      <div className="chips" role="tablist">
-        <button className={`btn ${cat ? '' : 'on'}`} role="tab" aria-selected={!cat} onClick={() => setCat(null)}>All</button>
-        {CATS.map((c) => (
-          <button key={c.id} className={`btn ${cat === c.id ? 'on' : ''}`} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</button>
-        ))}
+      <div className="bar-row">
+        <h2>Library</h2>
+        <button className="btn ghost icon" aria-label="Search" onClick={() => setSearching(true)}><Icon n="search" /></button>
       </div>
-      <p className="swipe-tip">Swipe a phrase right to add it. Hold it for more options.</p>
-      <div className="top-row">
-        <span className="mute">{list.length} phrase{list.length === 1 ? '' : 's'}{cat ? ` in ${catName(cat)}` : ''}</span>
-        {cat && !q && list.length > 0 && (
-          <button className="btn" onClick={toggleAll}>{missing.length ? <><Icon n="plus" />Add all {missing.length}</> : 'Remove all'}</button>
-        )}
+      <div className="cats">
+        {CATS.map((c) => {
+          const all = LIBRARY.filter((p) => p.cat === c.id)
+          const m = all.filter((p) => s.book.includes(p.id)).length
+          return (
+            <button className="cat" key={c.id} onClick={() => { setCat(c.id); scrollTo(0, 0) }}>
+              <b>{c.name}</b>
+              <span>{c.en}</span>
+              {m > 0 && <i className="count">{m}/{all.length}</i>}
+            </button>
+          )
+        })}
       </div>
-      {list.map((p) => <PhraseCard key={p.id} p={p} lib />)}
-      {!list.length && (
-        <div className="empty">
-          <p>No phrases match "{query}".</p>
-          <p className="mute">Try another word, or ask AI how an Argentine would say it.</p>
-          <button className="btn pri" onClick={() => go('mybook')}>Look it up with AI</button>
-        </div>
-      )}
     </>
   )
 }
