@@ -323,7 +323,7 @@ export async function explain(id: string): Promise<Explanation> {
 }
 
 // ---------- startup ----------
-export async function boot() {
+async function connect() {
   try {
     const h = await api<{ ai: boolean }>('/health')
     set({ aiReady: h.ai, online: true })
@@ -331,7 +331,11 @@ export async function boot() {
     set({ online: false, aiReady: false })
   }
   await sync()
-  addEventListener('online', () => { set({ online: true }); void sync(); void boot() })
+}
+/** Runs once, when the app opens. Coming back online only reconnects, so listeners and timers never pile up. */
+export async function boot() {
+  addEventListener('online', () => { set({ online: true }); void connect() })
   addEventListener('offline', () => set({ online: false, aiReady: false }))
   setInterval(() => state.pending.length && void sync(), 30_000)
+  await connect()
 }
