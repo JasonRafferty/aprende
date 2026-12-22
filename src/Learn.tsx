@@ -129,10 +129,10 @@ function Answer({ p }: { p: Prompt }) {
         </>
       ) : (
         <div className="talk">
-          <button ref={micBtn} className={`mic ${live ? 'live' : ''}`} aria-label={live ? 'Stop' : 'Record your answer'} disabled={busy || !s.online} onClick={mic}>
+          <button ref={micBtn} className={`mic ${live ? 'live' : ''}`} aria-label={live ? 'Done' : 'Record your answer'} disabled={busy || !s.online} onClick={mic}>
             {busy ? <span className="spin" /> : <Icon n={live ? 'stop' : 'mic'} />}
           </button>
-          <div className="live-text" lang="es-AR" aria-live="polite">{live ? 'Listening…' : busy ? 'Got it' : 'Tap and say it in Spanish'}</div>
+          <div className="live-text" lang="es-AR" aria-live="polite">{live ? 'Listening… tap when you\'re done' : busy ? 'Got it' : 'Tap and say it in Spanish'}</div>
           {busy && <div className="mute">Writing down your Spanish…</div>}
         </div>
       )}
