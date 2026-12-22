@@ -246,6 +246,15 @@ section:first-of-type h3.group{margin-top:0}
 .learn .done{text-align:center;padding:var(--s6) var(--s4)}
 .learn .done .es{font-size:var(--t5);font-weight:800;line-height:1.2}
 .btn.big{min-height:56px;font-size:var(--t2)}
+/* conversation */
+.chat{display:grid;gap:var(--s3)}
+.bubble{justify-self:start;max-width:88%;padding:var(--s3) var(--s4);border-radius:var(--r2);border-bottom-left-radius:var(--s1);background:var(--soft);border:1px solid var(--line)}
+.bubble .es{font-weight:800;font-size:var(--t3);line-height:1.3}
+.bubble .row{margin-top:var(--s3);gap:var(--s2)}
+.bubble .row .btn{padding-inline:var(--s3)}
+.bubble.me{justify-self:end;border-radius:var(--r2);border-bottom-right-radius:var(--s1);background:var(--press)}
+.bubble.me>small{margin-left:var(--s2);color:var(--mute);font-size:var(--t1)}
+.means.first{margin:0;padding:0;border:0}
 /* library tiles */
 .cat{position:relative;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end}
 .cat .count{position:absolute;top:var(--s3);right:var(--s3);font-style:normal;font-size:var(--t1);font-weight:600;background:var(--gold);color:#10202e;border-radius:999px;padding:0 var(--s2)}

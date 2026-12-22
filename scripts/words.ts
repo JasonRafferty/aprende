@@ -6,6 +6,7 @@ import { writeFileSync } from 'node:fs'
 import { ask } from '../server/codex.ts'
 import { LIBRARY } from '../shared/phrases.ts'
 import { PROMPTS } from '../shared/prompts.ts'
+import { TALKS } from '../shared/talks.ts'
 import type { Word } from '../shared/types.ts'
 
 const FILE = new URL('../shared/words.ts', import.meta.url)
@@ -13,6 +14,8 @@ const have: Record<string, Word[]> = await import(FILE.href).then((m) => m.WORDS
 const key = (w: string) => w.toLocaleLowerCase('es').normalize('NFC')
 const wordsIn = (es: string) => [...new Set((es.match(/\p{L}+/gu) ?? []).map(key))]
 const complete = (es: string) => have[es] && wordsIn(es).every((w) => have[es].some((x) => key(x.w) === w))
+
+const ALL: { es: string; en: string }[] = [...PROMPTS, ...LIBRARY, ...TALKS, ...TALKS.map((t) => t.reply)]
 
 const save = () => writeFileSync(FILE, `import type { Word } from './types.ts'\n\n/** Word meanings for the built-in phrases. Made by scripts/words.ts. */\nexport const WORDS: Record<string, Word[]> = {\n${Object.keys(have).sort().map((es) => `  ${JSON.stringify(es)}: ${JSON.stringify(have[es])},`).join('\n')}\n}\n`)
 
@@ -34,7 +37,7 @@ ${JSON.stringify(list.map((p, i) => ({ i, es: p.es, meaning: p.en, words: wordsI
 }
 
 for (let round = 1; round <= 3; round++) {
-  const todo = [...new Map([...PROMPTS, ...LIBRARY].map((p) => [p.es, p])).values()].filter((p) => !complete(p.es))
+  const todo = [...new Map(ALL.map((p) => [p.es, p])).values()].filter((p) => !complete(p.es))
   if (!todo.length) break
   console.log(`round ${round}: ${todo.length} to look up`)
   const batches = Array.from({ length: Math.ceil(todo.length / 10) }, (_, i) => todo.slice(i * 10, i * 10 + 10))
@@ -42,6 +45,6 @@ for (let round = 1; round <= 3; round++) {
     for (let b = batches.pop(); b; b = batches.pop()) await batch(b).catch((e) => console.log('batch failed:', e.message))
   }))
 }
-const missing = [...PROMPTS, ...LIBRARY].filter((p) => !complete(p.es))
+const missing = ALL.filter((p) => !complete(p.es))
 console.log(missing.length ? `still missing: ${missing.map((p) => p.es).join(' | ')}` : 'all done')
 process.exit(missing.length ? 1 : 0)

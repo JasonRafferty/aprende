@@ -92,6 +92,11 @@ export interface ServerState {
 /** Older backups only have your book, phrases and categories; restoring one leaves everything else alone. */
 export type Backup = Pick<ServerState, 'book' | 'mine' | 'cats'> & Partial<ServerState>
 
+/** Something said to you in a conversation, with one way to reply */
+export interface Line { es: string; en: string; reply: { es: string; en: string } }
+/** `next` is what they say back, if the conversation carries on */
+export interface TalkRating extends Rating { next: Line | null }
+
 /** ChatGPT's rating of something you said out loud on the Home screen */
 export interface Rating {
   /** 0 (didn't know) to 10 (like a local) */

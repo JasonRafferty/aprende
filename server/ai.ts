@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { TOPICS } from '../shared/prompts.ts'
-import type { Cat, Check, Explanation, Lookup, Phrase, Prompt, Rating, Word } from '../shared/types.ts'
+import type { Cat, Check, Explanation, Lookup, Phrase, Prompt, Rating, TalkRating, Word } from '../shared/types.ts'
 import { ask as codexAsk } from './codex.ts'
 
 /** AI runs through the Codex CLI signed in with your ChatGPT account (`codex login`). AI_DISABLED=1 turns it off. */
@@ -119,6 +119,39 @@ grammar or words from "weak" (ones they found hard) in new sentences.`,
     .filter((p) => p.en && p.es && !used.has(p.en.toLowerCase()))
   if (!made.length) throw new Error('ChatGPT gave no new phrases back')
   return made.slice(0, 10)
+}
+
+/** Rates the learner's last reply in a conversation, and says something back when it's natural to. */
+export async function talk(turns: { they: string; you: string }[], typed: boolean): Promise<TalkRating> {
+  const more = turns.length < 3
+  const r = await ask<Record<string, any>>(
+    `You are chatting with the learner. "conversation" is the chat so far: "they" is what you (a friendly porteño) said, "you" is
+what the learner replied. Rate only the learner's LAST reply. ${
+      typed ? 'They typed it.' : `They said it out loud and speech recognition wrote it down, so never comment on their accent, go easy on one garbled
+word, and do not lower the score for a tú form (the recogniser often writes tienes for tenés): just mention the vos form.`
+    }
+Any reply that makes sense is right, including short ones ("bien", "sí, mucho"), surprising ones, or asking something back. Never
+mark it down for being short or for not being the reply you expected. Mark down only real mistakes in the Spanish, or a reply
+that does not fit what was said. Ignore capitals, punctuation, missing accents and masculine/feminine endings about the speaker.
+Return {"score": a whole number 1-10 (9-10 = natural and fits, 8 = right with a small slip, 5-7 = understandable with real
+mistakes, 1-4 = does not make sense here or is not Spanish),
+"feedback": 1-2 short, friendly, specific sentences in English,
+"fixed": their own reply with only the mistakes put right, or "" if nothing needed fixing,
+"means": a faithful English translation of what they really said,
+"next": ${more
+      ? `what you say back, or null. Say something back when a follow-on question comes naturally; use null when the chat has reached a
+natural end or you could not understand them. It is {"es": a short natural reply to what they said, ending in ONE easy question
+(at most 14 words in all, voseo), "en": its natural British English, "reply": {"es": one short, easy way the learner could answer, "en": its English}}`
+      : 'null'}}.`,
+    { conversation: turns },
+  )
+  const score = Math.round(Number(r.score))
+  if (!Number.isFinite(score)) throw new Error('ChatGPT gave no rating back')
+  const n = r.next
+  return {
+    score: Math.min(10, Math.max(1, score)), feedback: s(r.feedback), fixed: s(r.fixed), means: s(r.means), heard: turns.at(-1)!.you,
+    next: more && s(n?.es) && s(n?.en) && s(n?.reply?.es) ? { es: s(n.es), en: s(n.en), reply: { es: s(n.reply.es), en: s(n.reply.en) } } : null,
+  }
 }
 
 /** Rates what the learner said out loud (or typed) for a Home screen prompt. */

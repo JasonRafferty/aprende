@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { cardStates } from '../shared/learn.ts'
 import { TOPICS } from '../shared/prompts.ts'
 import { Icon } from './icons.tsx'
-import { generatePrompts, pool, roundOpen, startRound, useStore, type Source } from './store.ts'
+import { generatePrompts, pool, roundOpen, startRound, startTalk, talkOpen, useStore, type Source } from './store.ts'
 import { closeSheet, openSheet } from './ui.tsx'
 
 /** Start learning, pick up where you left off, review what's due, or choose a topic. */
@@ -10,7 +10,7 @@ export function Home({ go }: { go: (t: string) => void }) {
   const s = useStore()
   const open = roundOpen(s)
   const due = useMemo(() => pool('due', s).length, [s])
-  const book = useMemo(() => pool('book', s).length, [s])
+  const talk = talkOpen(s)
   const seen = useMemo(() => cardStates(s.attempts), [s.attempts])
   const start = (src: Source) => { startRound(src); go('learn') }
   return (
@@ -27,7 +27,7 @@ export function Home({ go }: { go: (t: string) => void }) {
       </button>
       <div className="cats">
         <button className="cat" disabled={!due} onClick={() => start('due')}><b>Review</b><span>{due ? `${due} due again` : 'Nothing due yet'}</span></button>
-        <button className="cat" disabled={!book} onClick={() => start('book')}><b>My Book</b><span>{book ? `${book} saved` : 'Nothing saved yet'}</span></button>
+        <button className="cat" onClick={() => { if (!talk) startTalk(); go('talk') }}><b>Conversation</b><span>{talk ? `Carry on, ${talk.i + 1} of ${talk.ids.length}` : 'Chat back and forth'}</span></button>
       </div>
       <button className="btn wide big" disabled={!s.online} onClick={() => openSheet(<MakeMore started={() => go('learn')} />)}><Icon n="spark" />Make 10 more with ChatGPT</button>
       <h3 className="group">Topics</h3>

@@ -9,13 +9,14 @@ import { add, phraseSheet, remove } from './phrase.tsx'
 import { refresh } from './refresh.ts'
 import { Settings } from './Settings.tsx'
 import { Stats } from './Stats.tsx'
+import { Talk } from './Talk.tsx'
 import { getState, inBook, nextPrompt, streak, useStore } from './store.ts'
 import { Sheet, Toast, toast, closeSheet, sheetOpen } from './ui.tsx'
 
 const TABS: [string, string, IconName][] = [['home', 'Home', 'home'], ['library', 'Library', 'library'], ['mybook', 'My Book', 'book'], ['stats', 'Stats', 'chart']]
 const ORDER = TABS.map((t) => t[0])
 /** Screens opened from a button, with a back arrow (not in the tab bar). */
-const PAGES = ['learn', 'settings']
+const PAGES = ['learn', 'talk', 'settings']
 const ALL = [...ORDER, ...PAGES]
 const rubber = (x: number, lim: number) => Math.sign(x) * lim * (1 - 1 / ((Math.abs(x) / lim) * 0.55 + 1))
 
@@ -217,7 +218,7 @@ export function App() {
           {page && (
             <div className="bar-row">
               <button className="btn ghost back" aria-label="Back" onClick={back}><Icon n="back" /></button>
-              <h2>{tab === 'learn' ? 'Learn' : 'Settings'}</h2>
+              <h2>{tab === 'learn' ? 'Learn' : tab === 'talk' ? 'Conversation' : 'Settings'}</h2>
             </div>
           )}
           {tab === 'home' && <Home go={go} />}
@@ -225,6 +226,7 @@ export function App() {
           {tab === 'mybook' && <MyBook go={go} />}
           {tab === 'stats' && <Stats go={go} />}
           {tab === 'learn' && <Learn home={() => go('home', true)} />}
+          {tab === 'talk' && <Talk home={() => go('home', true)} />}
           {tab === 'settings' && <Settings />}
         </main>
       </div>

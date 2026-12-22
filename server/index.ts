@@ -75,6 +75,16 @@ app.post('/api/rate', async (c) => {
   try { return c.json(await ai.rate(p, said, Boolean(typed))) } finally { rating-- }
 })
 
+/** Your latest reply in a conversation. The phone sends the whole chat, so nothing about it is kept here. */
+app.post('/api/talk', async (c) => {
+  needAI()
+  const { turns, typed } = await c.req.json<{ turns: { they: string; you: string }[]; typed?: boolean }>()
+  const chat = (Array.isArray(turns) ? turns : []).slice(-3).map((t) => ({ they: String(t?.they ?? '').slice(0, 300), you: String(t?.you ?? '').trim().slice(0, 300) }))
+  if (!chat.at(-1)?.you) return c.json({ error: 'Nothing was heard' }, 400)
+  rating++
+  try { return c.json(await ai.talk(chat, Boolean(typed))) } finally { rating-- }
+})
+
 /** Word meanings for a phrase, saved for next time. Two requests for the same phrase share one ChatGPT call. */
 const asking = new Map<string, Promise<Word[]>>()
 function wordsFor(es: string, en: string): Promise<Word[]> {

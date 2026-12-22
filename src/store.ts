@@ -2,9 +2,10 @@ import { useSyncExternalStore } from 'react'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
 import { dueQuestions, pickQuestions } from '../shared/learn.ts'
 import { sameAnswer } from '../shared/match.ts'
+import { TALKS } from '../shared/talks.ts'
 import { WORDS } from '../shared/words.ts'
 import { BOOK_TOPIC, PROMPTS, TOPICS } from '../shared/prompts.ts'
-import type { Backup, Cat, Explanation, Op, Phrase, Prompt, Rating, ServerState, Word } from '../shared/types.ts'
+import type { Backup, Cat, Explanation, Op, Phrase, Prompt, Line, Rating, ServerState, TalkRating, Word } from '../shared/types.ts'
 
 export type Theme = 'auto' | 'light' | 'dark'
 export type Accent = 'es-AR' | 'es-ES' | 'es-MX' | 'es-US'
@@ -26,7 +27,14 @@ export interface Round {
   first: number | null
 }
 
+export interface Said { heard: string; typed: boolean }
+/** One thing they said and your reply. `first` is your first score; later tries don't change your stats. */
+export interface Turn { line: Line; said: Said | null; result: TalkRating | null; first: number | null }
+/** The set of conversations in progress; `turns` is the one you're in. */
+export interface Talk { ids: string[]; i: number; turns: Turn[]; scores: number[] }
+
 interface State extends ServerState {
+  talk: Talk | null
   round: Round | null
   settings: Settings
   pending: Op[]
@@ -36,7 +44,7 @@ interface State extends ServerState {
   explanations: Record<string, Explanation>
 }
 
-const K = { server: 'ap.server', settings: 'ap.settings', pending: 'ap.pending', explain: 'ap.explain', round: 'ap.round', words: 'ap.words' }
+const K = { server: 'ap.server', settings: 'ap.settings', pending: 'ap.pending', explain: 'ap.explain', round: 'ap.round', talk: 'ap.talk', words: 'ap.words' }
 const load = <T,>(k: string, d: T): T => {
   try {
     const v = localStorage.getItem(k)
@@ -58,6 +66,7 @@ let state: State = {
   aiReady: false,
   synced: false,
   round: load<Round | null>(K.round, null),
+  talk: load<Talk | null>(K.talk, null),
   explanations: load<Record<string, Explanation>>(K.explain, {}),
 }
 
@@ -71,6 +80,7 @@ function set(patch: Partial<State>) {
   if ('settings' in patch) store(K.settings, state.settings)
   if ('pending' in patch) store(K.pending, state.pending)
   if ('round' in patch) store(K.round, state.round)
+  if ('talk' in patch) store(K.talk, state.talk)
   if ('explanations' in patch) store(K.explain, state.explanations)
   listeners.forEach((l) => l())
 }
@@ -282,6 +292,51 @@ export function notRelevant(id: string) {
     push({ t: 'vote', id, v: old, ts: ts() })
     set({ round: before })
   }
+}
+
+// ---------- Conversation ----------
+const TALK_SET = 5
+const opening = (id: string | undefined): Turn[] => {
+  const line = TALKS.find((t) => t.id === id)
+  return line ? [newTurn({ es: line.es, en: line.en, reply: line.reply })] : []
+}
+const newTurn = (line: Line): Turn => ({ line, said: null, result: null, first: null })
+/** Five conversations, ones you haven't had (or had least) first. */
+export function startTalk() {
+  const had = (id: string) => state.attempts.filter((a) => a.id === `talk:${id}`).length
+  const ids = TALKS.map((t) => ({ id: t.id, rank: had(t.id) + Math.random() * 0.9 })).sort((a, b) => a.rank - b.rank).slice(0, TALK_SET).map((x) => x.id)
+  set({ talk: { ids, i: 0, turns: opening(ids[0]), scores: [] } })
+}
+export const talkOpen = (s = state) => (s.talk?.turns.length ? s.talk : null)
+const setTurn = (p: Partial<Turn>) => {
+  const t = state.talk
+  if (t?.turns.length) set({ talk: { ...t, turns: [...t.turns.slice(0, -1), { ...t.turns.at(-1)!, ...p }] } })
+}
+export const sayInTalk = (heard: string, typed: boolean) => setTurn({ said: { heard, typed }, result: null })
+export const retryTalk = () => setTurn({ said: null, result: null })
+/** Sends the conversation so far; gives back your rating and what they say next. */
+export function rateTalk(): Promise<TalkRating> {
+  const turns = (state.talk?.turns ?? []).map((t) => ({ they: t.line.es, you: t.said?.heard ?? '' }))
+  return api<TalkRating>('/talk', { method: 'POST', body: JSON.stringify({ turns, typed: state.talk?.turns.at(-1)?.said?.typed }) })
+}
+/** Saves the rating, unless you've moved on from that reply. */
+export function talkRated(said: Said | null, result: TalkRating) {
+  const t = state.talk, turn = t?.turns.at(-1)
+  if (!t || !turn || turn.said !== said || turn.result) return
+  if (turn.first == null) {
+    push({ t: 'attempt', id: `talk:${t.ids[t.i]}`, score: result.score, ts: ts() })
+    markDay()
+    set({ talk: { ...t, scores: [...t.scores, result.score] } })
+  }
+  setTurn({ result, first: turn.first ?? result.score })
+}
+export function carryOnTalk() {
+  const t = state.talk, next = t?.turns.at(-1)?.result?.next
+  if (t && next) set({ talk: { ...t, turns: [...t.turns, newTurn(next)] } })
+}
+export function nextTalk() {
+  const t = state.talk
+  if (t) set({ talk: { ...t, i: t.i + 1, turns: opening(t.ids[t.i + 1]) } })
 }
 
 /** Save a Learn question to My Book, or take it out again. */

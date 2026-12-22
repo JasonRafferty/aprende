@@ -10,6 +10,7 @@ A phone-first phrasebook PWA for learning **Argentinian (Rioplatense) Spanish**:
 - **Learn:** asks how you'd say everyday things in Spanish; say it out loud, Whisper on the server writes it down as Spanish, ChatGPT rates it out of 10, then play the answer back. Tap any Spanish word for its meaning. Mark questions relevant or not, save them to your book, make 10 more on any subject, and review what's due
 - **Stats:** average score, streaks, mastered, strongest and weakest topics, last 14 days, most missed
 - Your book lives on the server and on the phone: works offline, syncs when back online; JSON backup in Settings
+- Conversation (Home): someone says something in Spanish, you reply out loud, and they may ask you something back
 - Touch: swipe between tabs, edge-swipe back, hold a phrase for options, swipe left for the next question
 
 AI runs through the **Codex CLI signed in with your ChatGPT account**: no API key needed.
