@@ -223,7 +223,7 @@ section:first-of-type h3.group{margin-top:0}
 .mic{position:relative}
 .mic.live{background:var(--bad)}
 .mic.live::before,.mic.live::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--bad);pointer-events:none}
-.mic.live::before{opacity:.28;transform:scale(calc(1 + var(--loud,0)*.45));transition:transform .12s linear;will-change:transform}
+.mic.live::before{opacity:.28;transform:scale(calc(1 + var(--loud,0)*.45));transition:none;will-change:transform}
 .mic.live::after{opacity:0;animation:breathe 2s ease-out infinite}
 .mic.live svg{position:relative;z-index:1}
 @keyframes breathe{0%{transform:scale(1);opacity:.35}100%{transform:scale(1.35);opacity:0}}

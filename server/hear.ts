@@ -13,9 +13,9 @@ export async function hear(wav: ArrayBuffer): Promise<string> {
   form.set('prompt', STYLE)
   form.set('temperature', '0')
   form.set('response_format', 'json')
-  // Listen to a 15 second window (recordings stop at 12) rather than Whisper's usual 30: twice as fast.
+  // Listen to a 15 second window rather than Whisper's usual 30 when the answer fits in it: twice as fast.
   // Much shorter windows make it repeat itself on tiny phrases like "No sé".
-  form.set('audio_ctx', '768')
+  form.set('audio_ctx', wav.byteLength < 14.5 * 32_000 ? '768' : '1500')
   let res: Response
   try {
     res = await fetch(`${URL()}/inference`, { method: 'POST', body: form, signal: AbortSignal.timeout(30_000) })
