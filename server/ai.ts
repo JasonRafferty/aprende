@@ -1,8 +1,7 @@
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { Cat, Check, Explanation, Lookup, Phrase } from '../shared/types.ts'
+import type { Prompt } from '../shared/prompts.ts'
+import type { Cat, Check, Explanation, Lookup, Phrase, Rating } from '../shared/types.ts'
+import { ask as codexAsk } from './codex.ts'
 
 /** AI runs through the Codex CLI signed in with your ChatGPT account (`codex login`). AI_DISABLED=1 turns it off. */
 export const aiEnabled = () => process.env.AI_DISABLED !== '1'
@@ -26,32 +25,6 @@ export async function aiReady(): Promise<boolean> {
 
 const parseJSON = <T,>(text: string): T => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as T
 
-/** Runs `codex exec` read-only in an empty temp folder and returns its final message as JSON. */
-async function codexJSON<T>(prompt: string): Promise<T> {
-  const dir = await mkdtemp(join(tmpdir(), 'aprende-'))
-  const out = join(dir, 'last.txt')
-  try {
-    const args = ['exec', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', '-o', out]
-    if (process.env.CODEX_MODEL) args.push('-m', process.env.CODEX_MODEL)
-    args.push('-c', `model_reasoning_effort=${process.env.CODEX_EFFORT || 'low'}`, '-')
-    await new Promise<void>((resolve, reject) => {
-      const p = spawn(process.env.CODEX_BIN || 'codex', args, { cwd: dir, stdio: ['pipe', 'ignore', 'pipe'] })
-      let err = ''
-      p.stderr.on('data', (d) => (err += d))
-      const timer = setTimeout(() => p.kill(), 120_000)
-      p.on('error', reject)
-      p.on('close', (code) => {
-        clearTimeout(timer)
-        code === 0 ? resolve() : reject(new Error(`Codex failed (${code}): ${err.slice(-300)}`))
-      })
-      p.stdin.end(prompt)
-    })
-    return parseJSON<T>(await readFile(out, 'utf8'))
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-}
-
 const TUTOR = `You are a friendly native speaker from Buenos Aires teaching an English (UK) learner everyday
 Rioplatense Spanish. Always give the way a porteño would really say it today: voseo (vos tenés, vení, hablá),
 Argentine vocabulary (colectivo/bondi, celular, plata, laburo...), and lunfardo only when people genuinely use it.
@@ -59,10 +32,10 @@ Never give Spain or neutral Latin American Spanish as the answer.
 Prefer the most common casual wording people actually use day to day (chatting, WhatsApp), not formal or written
 alternatives - e.g. "Llego tarde" rather than "Voy con demora". Use plain British English for explanations.`
 
-function ask<T>(task: string, input: unknown): Promise<T> {
-  return codexJSON<T>(
+async function ask<T>(task: string, input: unknown): Promise<T> {
+  return parseJSON<T>(await codexAsk(
     `${TUTOR}\n\n${task}\n\nDo not run any commands or read files. Reply with ONLY a single JSON object, no code fences.\n\nINPUT:\n${JSON.stringify(input)}`,
-  )
+  ))
 }
 
 const s = (v: unknown) => (v == null ? '' : String(v).trim())
@@ -110,4 +83,30 @@ such as how the voseo form works, "examples": 3 short everyday example sentences
     origin: s(r.origin),
     examples: ex.slice(0, 4).map((x: any) => ({ es: s(x?.es), en: s(x?.en) })).filter((x) => x.es),
   }
+}
+
+/** Rates what the learner said out loud (or typed) for a Home screen prompt. */
+export async function rate(p: Prompt, heard: string[], typed: boolean): Promise<Rating> {
+  const r = await ask<Record<string, unknown>>(
+    `The learner was asked to say "say" in Spanish. ${
+      typed
+        ? '"heard" is what they typed.'
+        : `They spoke out loud and Spanish speech recognition wrote down "heard" (its best guess first, then other guesses).
+Use whichever guess is closest to a sensible answer. You cannot hear them, so never comment on their accent. If a word came out
+as a different, similar-sounding word, say that word was not clear and give a simple English-style hint for saying it.`
+    }
+"example" is one good answer, but any natural way an Argentine would say it is just as right.
+Ignore capitals, punctuation, missing accent marks and masculine/feminine endings about the speaker.
+If a vos verb was written without its accent (haces for hacés), do not lower the score, but remind them in the feedback to
+stress the end of it.
+Return {"score": a whole number 1-10 (9-10 = just how a porteño would say it, 7-8 = right with a small slip or a tú form
+instead of vos, 4-6 = understandable but with real mistakes, 1-3 = wrong meaning, mostly missing or not Spanish),
+"feedback": 1-2 short, friendly, specific sentences in English, saying what was good and what to change,
+"fixed": their own sentence with only the mistakes put right, or "" if nothing needed fixing,
+"heard": the guess you used, copied exactly}.`,
+    { say: p.en, example: p.es, heard },
+  )
+  const score = Math.round(Number(r.score))
+  if (!Number.isFinite(score)) throw new Error('ChatGPT gave no rating back')
+  return { score: Math.min(10, Math.max(1, score)), feedback: s(r.feedback), fixed: s(r.fixed), heard: s(r.heard) || heard[0] }
 }

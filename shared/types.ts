@@ -56,3 +56,14 @@ export interface ServerState {
   cats: Cat[]
   days: string[]
 }
+
+/** ChatGPT's rating of something you said out loud on the Home screen */
+export interface Rating {
+  /** 0 (didn't know) to 10 (like a local) */
+  score: number
+  feedback: string
+  /** Your own sentence put right, when it needed it */
+  fixed: string
+  /** The words that were heard */
+  heard: string
+}

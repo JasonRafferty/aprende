@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
-import type { Cat, Explanation, Op, Phrase, ServerState } from '../shared/types.ts'
+import { PROMPTS, type Prompt } from '../shared/prompts.ts'
+import type { Cat, Explanation, Op, Phrase, Rating, ServerState } from '../shared/types.ts'
 
 export type Theme = 'auto' | 'light' | 'dark'
 export type Accent = 'es-AR' | 'es-ES' | 'es-MX' | 'es-US'
@@ -19,7 +20,19 @@ export interface Quiz {
   shown: boolean
 }
 
+/** The set of questions on Home, saved on the phone so it can be resumed. */
+export interface Learn {
+  ids: string[]
+  i: number
+  scores: number[]
+  /** the current question's rating, once answered */
+  result: Rating | null
+}
+
 interface State extends ServerState {
+  learn: Learn
+  /** latest score for each question, so weak ones come back sooner */
+  scores: Record<string, number>
   settings: Settings
   pending: Op[]
   online: boolean
@@ -29,7 +42,7 @@ interface State extends ServerState {
   explanations: Record<string, Explanation>
 }
 
-const K = { server: 'ap.server', settings: 'ap.settings', pending: 'ap.pending', quiz: 'ap.quiz', explain: 'ap.explain' }
+const K = { server: 'ap.server', settings: 'ap.settings', pending: 'ap.pending', quiz: 'ap.quiz', explain: 'ap.explain', learn: 'ap.learn', scores: 'ap.scores' }
 const load = <T,>(k: string, d: T): T => {
   try {
     const v = localStorage.getItem(k)
@@ -42,6 +55,16 @@ const store = (k: string, v: unknown) => {
   try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* storage full or blocked */ }
 }
 
+const ROUND = 10
+/** Ten questions: new and low-scoring ones first, with some chance mixed in. Avoids the set just done. */
+function newRound(scores: Record<string, number>, last: string[] = []): Learn {
+  const rank = (p: Prompt) => (p.id in scores ? 10 - scores[p.id] : 6) + Math.random() * 4 - (last.includes(p.id) ? 6 : 0)
+  const ids = PROMPTS.map((p) => [rank(p), p.id] as const).sort((a, b) => b[0] - a[0]).slice(0, ROUND).map((x) => x[1])
+  return { ids, i: 0, scores: [], result: null }
+}
+const savedScores = load<Record<string, number>>(K.scores, {})
+const savedLearn = load<Learn | null>(K.learn, null)
+
 const server = load<ServerState>(K.server, { book: [], mine: [], cats: [], days: [] })
 let state: State = {
   ...server,
@@ -51,6 +74,8 @@ let state: State = {
   aiReady: false,
   synced: false,
   quiz: load<Quiz | null>(K.quiz, null),
+  scores: savedScores,
+  learn: savedLearn?.ids.every((id) => PROMPTS.some((p) => p.id === id)) ? savedLearn : newRound(savedScores),
   explanations: load<Record<string, Explanation>>(K.explain, {}),
 }
 
@@ -62,6 +87,8 @@ function set(patch: Partial<State>) {
   if ('settings' in patch) store(K.settings, state.settings)
   if ('pending' in patch) store(K.pending, state.pending)
   if ('quiz' in patch) store(K.quiz, state.quiz)
+  if ('learn' in patch) store(K.learn, state.learn)
+  if ('scores' in patch) store(K.scores, state.scores)
   if ('explanations' in patch) store(K.explain, state.explanations)
   listeners.forEach((l) => l())
 }
@@ -176,7 +203,24 @@ export const backupText = () => JSON.stringify({ app: 'aprende', v: 1, book: sta
 export const setSettings = (p: Partial<Settings>) => set({ settings: { ...state.settings, ...p } })
 export const setQuiz = (quiz: Quiz | null) => set({ quiz })
 
+// ---------- Home questions ----------
+/** Save the rating, unless you've already moved on from that question. */
+export function answerPrompt(id: string, result: Rating) {
+  const l = state.learn
+  if (l.ids[l.i] !== id || l.result) return
+  set({ learn: { ...l, result }, scores: { ...state.scores, [id]: result.score } })
+  markDay()
+}
+export const retryPrompt = () => set({ learn: { ...state.learn, result: null } })
+export function nextPrompt() {
+  const l = state.learn
+  if (l.result) set({ learn: { ...l, i: l.i + 1, scores: [...l.scores, l.result.score], result: null } })
+}
+export const startRound = () => set({ learn: newRound(state.scores, state.learn.ids) })
+
 // ---------- AI ----------
+export const rateAnswer = (id: string, heard: string[], typed: boolean) =>
+  api<Rating>('/rate', { method: 'POST', body: JSON.stringify({ id, heard, typed }) })
 export const lookup = (text: string) => api<Phrase>('/lookup', { method: 'POST', body: JSON.stringify({ text, cats: state.cats }) })
 export const checkPhrase = (es: string, en: string) =>
   api<{ natural: boolean; es: string; comment: string }>('/check', { method: 'POST', body: JSON.stringify({ es, en }) })

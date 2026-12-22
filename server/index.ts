@@ -3,9 +3,11 @@ import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
+import { PROMPTS } from '../shared/prompts.ts'
 import type { Cat, Op, Phrase } from '../shared/types.ts'
 import * as db from './db.ts'
 import * as ai from './ai.ts'
+import { warm } from './codex.ts'
 
 const app = new Hono()
 
@@ -43,6 +45,16 @@ app.post('/api/check', async (c) => {
   return c.json(await ai.check(es.trim().slice(0, 300), (en ?? '').trim().slice(0, 300)))
 })
 
+app.post('/api/rate', async (c) => {
+  needAI()
+  const { id, heard, typed } = await c.req.json<{ id: string; heard: string[]; typed?: boolean }>()
+  const p = PROMPTS.find((x) => x.id === id)
+  if (!p) return c.json({ error: 'Unknown question' }, 404)
+  const said = (Array.isArray(heard) ? heard : []).map((x) => String(x).trim().slice(0, 300)).filter(Boolean).slice(0, 3)
+  if (!said.length) return c.json({ error: 'Nothing was heard' }, 400)
+  return c.json(await ai.rate(p, said, Boolean(typed)))
+})
+
 app.get('/api/explain/:id', (c) => {
   const e = db.getExplanation(c.req.param('id'))
   return e ? c.json(e) : c.json({ error: 'Not explained yet' }, 404)
@@ -66,3 +78,4 @@ app.get('*', serveStatic({ path: './dist/index.html' }))
 
 const port = Number(process.env.PORT ?? 3710)
 serve({ fetch: app.fetch, port }, () => console.log(`Aprendé on :${port} (AI ${ai.aiEnabled() ? 'on' : 'off'})`))
+if (ai.aiEnabled()) void warm()

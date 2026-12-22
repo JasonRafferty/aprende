@@ -1,6 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { LIBRARY } from '../shared/phrases.ts'
-import type { Phrase } from '../shared/types.ts'
 import { trapBack } from './back.ts'
 import { Home } from './Home.tsx'
 import { Icon, Sun, type IconName } from './icons.tsx'
@@ -9,8 +7,8 @@ import { MyBook } from './MyBook.tsx'
 import { add, phraseSheet, remove } from './phrase.tsx'
 import { Practice, nextQuestion } from './Practice.tsx'
 import { Settings } from './Settings.tsx'
-import { getState, inBook, streak, useStore } from './store.ts'
-import { Sheet, Toast, buzz, closeSheet, sheetOpen } from './ui.tsx'
+import { getState, inBook, nextPrompt, streak, useStore } from './store.ts'
+import { Sheet, Toast, closeSheet, sheetOpen } from './ui.tsx'
 
 const TABS: [string, string, IconName][] = [['home', 'Home', 'home'], ['library', 'Library', 'library'], ['mybook', 'My Book', 'book']]
 const ORDER = TABS.map((t) => t[0])
@@ -25,10 +23,8 @@ export function App() {
   const [dir, setDir] = useState<'in-r' | 'in-l' | ''>('')
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<string | null>(null)
-  const [pick, setPick] = useState<Phrase | null>(null)
   const [searching, setSearching] = useState(false)
   const main = useRef<HTMLElement>(null)
-  const ptr = useRef<HTMLDivElement>(null)
   const scrolls = useRef<Record<string, number>>({})
   const hist = useRef<string[]>([])
   const nav = useRef({ tab, cat, searching })
@@ -79,10 +75,10 @@ export function App() {
     if (dir) { void m.offsetWidth; m.classList.add(dir) }
   }, [tab])
 
-  // ---- gestures: tab swipes, edge-swipe back, card swipe to add, long press, pull for a new phrase ----
+  // ---- gestures: tab swipes, edge-swipe back, card swipe to add, long press ----
   useEffect(() => {
     const view = main.current!
-    type G = { k: string | null; x0: number; y0: number; x: number; y: number; t: number; v: number; card: HTMLElement | null; edge: boolean; top: boolean; lp?: ReturnType<typeof setTimeout>; h?: number }
+    type G = { k: string | null; x0: number; y0: number; x: number; y: number; t: number; v: number; card: HTMLElement | null; edge: boolean; lp?: ReturnType<typeof setTimeout> }
     let g: G | null = null
     let suppress = false
     const noSwipe = (el: Element) => el.closest('input,textarea,select,.chips,nav,.dlg,.toast')
@@ -97,7 +93,7 @@ export function App() {
       if (e.touches.length !== 1 || noSwipe(e.target as Element)) { g = null; return }
       const t = e.touches[0]
       const card = (e.target as Element).closest<HTMLElement>('[data-card]')
-      g = { k: null, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, t: Date.now(), v: 0, card, edge: t.clientX < 24, top: scrollY <= 0 }
+      g = { k: null, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, t: Date.now(), v: 0, card, edge: t.clientX < 24 }
       if (card) {
         const G = g
         G.lp = setTimeout(() => {
@@ -121,7 +117,7 @@ export function App() {
       if (!g.k && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
         clearTimeout(g.lp)
         if (Math.abs(dx) > Math.abs(dy) * 1.4) g.k = g.card && tab === 'library' && dx > 0 && !g.edge ? 'card' : 'page'
-        else g.k = tab === 'home' && g.top && dy > 0 ? 'pull' : 'scroll'
+        else g.k = 'scroll'
       }
       if (g.k === 'card' && g.card) {
         const x = Math.max(0, dx)
@@ -133,12 +129,6 @@ export function App() {
         view.classList.remove('in-r', 'in-l')
         view.style.transition = 'none'
         view.style.transform = `translateX(${end ? rubber(dx, 30) : dx * 0.45}px)`
-      } else if (g.k === 'pull' && ptr.current) {
-        const h = Math.min(Math.max(0, dy) * 0.45, 80)
-        ptr.current.classList.remove('back')
-        ptr.current.style.height = `${h}px`
-        ptr.current.textContent = h > 56 ? 'Release for a new phrase' : 'Pull for a new phrase'
-        g.h = h
       }
     }
     const end = () => {
@@ -154,12 +144,6 @@ export function App() {
         if (dx > 90 || (G.v > 0.45 && dx > 30)) { const id = G.card.dataset.card!; inBook(id) ? remove(id) : add(id) }
         return
       }
-      if (G.k === 'pull' && ptr.current) {
-        ptr.current.classList.add('back')
-        if ((G.h ?? 0) > 56) { buzz(10); setPick(LIBRARY[(Math.random() * LIBRARY.length) | 0]) }
-        ptr.current.style.height = '0px'
-        return
-      }
       if (G.k !== 'page') return
       if (!(Math.abs(dx) > 90 || flick)) return settle(view)
       view.style.transition = ''
@@ -167,12 +151,13 @@ export function App() {
       if (G.edge && dx > 0) return backRef.current()
       const tab = nav.current.tab, q = getState().quiz
       if (tab === 'practice' && q && q.i < q.ids.length && dx < 0 && q.picked != null) return nextQuestion()
+      if (tab === 'home' && dx < 0 && getState().learn.result) { settle(view); return nextPrompt() }
       if (PAGES.includes(tab)) return settle(view)
       const j = ORDER.indexOf(tab) + (dx < 0 ? 1 : -1)
       if (j < 0 || j >= ORDER.length) return settle(view)
       goRef.current(ORDER[j])
     }
-    const cancel = () => { if (!g) return; clearTimeout(g.lp); settle(g.card); settle(view); if (ptr.current) ptr.current.style.height = '0px'; g = null }
+    const cancel = () => { if (!g) return; clearTimeout(g.lp); settle(g.card); settle(view); g = null }
     const click = (e: MouseEvent) => { if (suppress) { suppress = false; e.preventDefault(); e.stopPropagation() } }
     const ctx = (e: MouseEvent) => { const c = (e.target as Element).closest<HTMLElement>('[data-card]'); if (c) { e.preventDefault(); phraseSheet(c.dataset.card!) } }
     // double-tap guard: the same button twice within 450ms counts once
@@ -224,7 +209,6 @@ export function App() {
           {n > 0 && <span className="streak" aria-label={`${n} day streak`}><Icon n="flame" />{n}</span>}
           <button className="gear" aria-label="Settings" onClick={() => go('settings')}><Icon n="cog" /></button>
         </header>
-        <div className="ptr" ref={ptr} />
         <main ref={main}>
           {page && (
             <div className="bar-row">
@@ -232,7 +216,7 @@ export function App() {
               <h2>{tab === 'practice' ? 'Practise' : 'Settings'}</h2>
             </div>
           )}
-          {tab === 'home' && <Home go={go} pick={pick} />}
+          {tab === 'home' && <Home />}
           {tab === 'library' && <Library query={query} setQuery={setQuery} cat={cat} setCat={setCat} searching={searching} setSearching={setSearching} go={go} />}
           {tab === 'mybook' && <MyBook go={go} />}
           {tab === 'practice' && <Practice go={go} />}
