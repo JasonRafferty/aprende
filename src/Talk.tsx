@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { level } from '../shared/learn.ts'
 import { sameAnswer } from '../shared/match.ts'
 import type { Line, TalkRating } from '../shared/types.ts'
@@ -7,6 +7,7 @@ import { Answer, Rate, VERDICT } from './Learn.tsx'
 import { canListen } from './listen.ts'
 import { say } from './phrase.tsx'
 import { carryOnTalk, nextTalk, rateTalk, retryTalk, sayInTalk, startTalk, talkRated, useStore, type Turn } from './store.ts'
+import { hush } from './speech.ts'
 import { buzz } from './ui.tsx'
 import { Words } from './Words.tsx'
 
@@ -39,7 +40,7 @@ export function Talk({ home }: { home: () => void }) {
         <div className="bar"><i style={{ width: `${((t.i + (r && !r.next ? 1 : 0)) / t.ids.length) * 100}%` }} /></div>
         <div className="chat">
           {t.turns.slice(0, -1).map((x, i) => <Past key={i} turn={x} />)}
-          <Bubble key={`${t.i}-${t.turns.length}`} line={turn.line} />
+          <Bubble key={`${t.i}-${t.turns.length}`} line={turn.line} aloud={!said && !r} />
           {said && <div className="bubble me"><Words es={said.heard} /></div>}
         </div>
         {!said && !r && (
@@ -67,7 +68,7 @@ export function Talk({ home }: { home: () => void }) {
           </div>
           <div className="next-bar">
             {!r && stuck ? <button className="btn wide big" onClick={nextTalk}>Skip, don't count it</button>
-              : r?.next ? <button className="btn pri wide big" onClick={carryOnTalk}>See their reply</button>
+              : r?.next ? <button className="btn pri wide big" onClick={carryOnTalk}>Hear their reply</button>
               : <button className="btn pri wide big" disabled={!r} onClick={nextTalk}>{last ? 'Finish' : 'Next conversation'}</button>}
           </div>
         </>
@@ -77,8 +78,14 @@ export function Talk({ home }: { home: () => void }) {
 }
 
 /** What they said. The English stays hidden until you ask for it. */
-function Bubble({ line }: { line: Line }) {
+function Bubble({ line, aloud }: { line: Line; aloud: boolean }) {
   const [en, setEn] = useState(false)
+  // They speak as soon as they appear, unless you've already replied. Leaving stops them.
+  useEffect(() => {
+    if (!aloud) return
+    const t = setTimeout(() => say(line.es), 300)
+    return () => { clearTimeout(t); hush() }
+  }, [])
   return (
     <div className="bubble">
       <div className="es"><Words es={line.es} en={line.en} /></div>

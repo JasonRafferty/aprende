@@ -47,3 +47,5 @@ export function speak(text: string, slow = false): 'ok' | 'novoice' | 'unavailab
     return 'unavailable'
   }
 }
+
+export const hush = () => { try { synth?.cancel() } catch { /* no voices */ } }
