@@ -41,7 +41,7 @@ const RAW: [string, string, string, string, string, string][] = [
   ["a1","asado","¿Quién es el asador?","Who's on the grill?","¿Quién hace la barbacoa?",""],
   ["a2","asado","¿Cebás vos?","Are you serving the mate?","¿Sirves tú el mate?","cebar = prepare/serve mate"],
   ["a3","asado","Gracias, ya estoy","Thanks, I'm done (with mate)","No quiero más, gracias","Saying gracias means no more mate"],
-  ["a4","asado","Pasame la sal","Pass me the salt","Pásame la sal","pasame, stress on pa"],
+  ["a4","asado","Pasame la sal","Pass me the salt","Pásame la sal","pasame, stress on sa: pa-SA-meh"],
   ["a5","asado","¿Querés chori?","Do you want a chorizo sandwich?","¿Quieres un bocadillo de chorizo?","chori = choripán"],
   ["a6","asado","Está jugoso, como me gusta","It's medium-rare, how I like it","Está poco hecho","jugoso = medium-rare"],
   ["a7","asado","Un aplauso para el asador","A round of applause for the griller","Un aplauso para el cocinero","An asado tradition"],
