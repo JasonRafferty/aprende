@@ -137,9 +137,12 @@ export function listen(on: { recorded: () => void; level: (loud: number) => void
       const recent: number[] = []
       let floor = 0.003
 
-      // The circle: every frame, from how loud you are right now. Up at once, down quickly, still when you're quiet.
+      // The circle follows each syllable: where this moment sits between the softest and loudest of the last second. Phones even
+      // out your voice, so volume alone stays near the top for as long as you talk. Overall volume sets how big it can get.
       let shown = 0
       let dead = 0
+      /** how loud each moment of about the last second of speech was, in dB */
+      const beats: number[] = []
       const draw = () => {
         const v = volume()
         // some phones hand back a sleeping or silent meter: wake it, and after a second of pure zeros plug it in again
@@ -149,7 +152,19 @@ export function listen(on: { recorded: () => void; level: (loud: number) => void
         const db = 20 * Math.log10(Math.max(v, 1e-5))
         const quiet = Math.max(-58, 20 * Math.log10(floor) + 6)
         const now = Date.now() - t0 < SETTLE_MS ? 0 : Math.min(1, Math.max(0, (db - quiet) / (-14 - quiet))) ** 0.8
-        shown = Math.max(now, shown * 0.85)
+        let beat = 0
+        if (now > 0) {
+          beats.push(db)
+          if (beats.length > 60) beats.shift()
+          const sorted = [...beats].sort((a, b) => a - b)
+          const low = sorted[Math.floor(sorted.length * 0.1)], high = sorted[Math.floor(sorted.length * 0.95)]
+          const span = Math.min(1, Math.max(0, (db - low) / Math.max(3, high - low)))
+          const rank = sorted.findIndex((x) => x >= db) / sorted.length
+          beat = beats.length < 8 ? 0.7 : 0.15 + 0.85 * (0.4 * span + 0.6 * rank)
+        }
+        const size = (0.35 + 0.65 * now) * beat
+        // eased a little each way, so it swells and shrinks rather than flickers
+        shown += (size - shown) * (size > shown ? 0.55 : 0.28)
         on.level(shown < 0.02 ? 0 : shown)
         frame = requestAnimationFrame(draw)
       }
