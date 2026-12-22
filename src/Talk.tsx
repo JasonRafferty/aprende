@@ -64,7 +64,6 @@ export function Talk({ home }: { home: () => void }) {
             )}
             {r?.feedback && <p>{r.feedback}</p>}
             {r?.means && <dl className="means first"><dt>You said</dt><dd>{r.means}</dd></dl>}
-            {r?.fixed && <Say title="Your version, put right" es={r.fixed} />}
             {r && !sameAnswer(r.heard, turn.line.reply.es, true) && <Say title={r.score > 0 ? 'Another way to reply' : 'One way to reply'} es={turn.line.reply.es} en={turn.line.reply.en} misheard={said && lv < 2 ? saidItInTalk : undefined} />}
             <div className="row alts">
               <button className="btn" onClick={retryTalk}><Icon n={canListen ? 'mic' : 'pen'} />Try again</button>

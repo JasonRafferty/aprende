@@ -235,13 +235,6 @@ function Result({ p, r, said, last }: { p: Prompt; r: Rating | null; said: { hea
         {r && r.heard && lv < 2 && <SaidThis onClick={() => toast('Counted as right', saidIt(p))} />}
       </div>
       {!r?.means && mine}
-      {r?.fixed && r.fixed !== p.es && (
-        <div className="said">
-          <h3>Your version, put right</h3>
-          <div className="es"><Words es={r.fixed} like={p.es} /></div>
-          <Play es={r.fixed} />
-        </div>
-      )}
       <div className="row alts">
         <button className="btn" onClick={retryPrompt}><Icon n={canListen ? 'mic' : 'pen'} />Try again</button>
         <SaveButton p={p} />
