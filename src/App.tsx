@@ -6,10 +6,11 @@ import { Learn } from './Learn.tsx'
 import { Library } from './Library.tsx'
 import { MyBook } from './MyBook.tsx'
 import { add, phraseSheet, remove } from './phrase.tsx'
+import { refresh } from './refresh.ts'
 import { Settings } from './Settings.tsx'
 import { Stats } from './Stats.tsx'
 import { getState, inBook, nextPrompt, streak, useStore } from './store.ts'
-import { Sheet, Toast, closeSheet, sheetOpen } from './ui.tsx'
+import { Sheet, Toast, toast, closeSheet, sheetOpen } from './ui.tsx'
 
 const TABS: [string, string, IconName][] = [['home', 'Home', 'home'], ['library', 'Library', 'library'], ['mybook', 'My Book', 'book'], ['stats', 'Stats', 'chart']]
 const ORDER = TABS.map((t) => t[0])
@@ -25,6 +26,7 @@ export function App() {
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const main = useRef<HTMLElement>(null)
   const scrolls = useRef<Record<string, number>>({})
   const hist = useRef<string[]>([])
@@ -207,6 +209,8 @@ export function App() {
           <h1>Aprendé</h1>
           {!s.online && <span className="pill">Offline</span>}
           {n > 0 && <span className="streak" aria-label={`${n} day streak`}><Icon n="flame" />{n}</span>}
+          <button className={`gear refresh ${refreshing ? 'busy' : ''}`} aria-label="Refresh" disabled={refreshing}
+            onClick={async () => { setRefreshing(true); if (!(await refresh())) { setRefreshing(false); toast("Couldn't refresh. You're offline") } }}><Icon n="refresh" /></button>
           <button className="gear" aria-label="Settings" onClick={() => go('settings')}><Icon n="cog" /></button>
         </header>
         <main ref={main}>

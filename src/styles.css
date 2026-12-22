@@ -140,6 +140,8 @@ header.top .streak svg{width:16px;height:16px}
 .pill{background:rgba(201,60,60,.9);border-radius:999px;padding:2px var(--s3);font-size:var(--t1);font-weight:600}
 .gear{border:0;background:none;color:#fff;width:44px;height:44px;display:grid;place-items:center;border-radius:var(--r1)}
 .gear svg{width:24px;height:24px}
+.refresh{margin-right:calc(-1 * var(--s3))}
+.refresh.busy svg{animation:sp .8s linear infinite}
 .gear:active{background:rgba(255,255,255,.15)}
 nav.tabs div{grid-template-columns:repeat(4,minmax(0,1fr))}
 .bar-row{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s4);min-height:44px}
