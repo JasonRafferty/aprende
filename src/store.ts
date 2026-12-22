@@ -310,7 +310,8 @@ export function wordMeanings(es: string, en = ''): Promise<Word[]> {
   return p
 }
 export async function rateAnswer(id: string, heard: string[], typed: boolean) {
-  if (state.pending.length) await sync() // your own phrases must reach the server first
+  // the server only needs to catch up first if this is a phrase of yours it hasn't got yet
+  if (state.pending.some((o) => (o.t === 'mine' && o.phrase.id === id) || o.t === 'restore')) await sync()
   return api<Rating>('/rate', { method: 'POST', body: JSON.stringify({ id, heard, typed }) })
 }
 export const lookup = (text: string) => api<Phrase>('/lookup', { method: 'POST', body: JSON.stringify({ text, cats: state.cats }) })
