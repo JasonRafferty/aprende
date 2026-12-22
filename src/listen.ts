@@ -135,7 +135,7 @@ export function listen(on: { recorded: () => void; level: (loud: number) => void
       let floor = 0.003
 
       // The ring: every frame, up at once and down quickly, measured against your own voice so a soft one moves it too
-      let peak = 0.02
+      let peak = 0.008
       let shown = 0
       const draw = () => {
         const v = volume()
