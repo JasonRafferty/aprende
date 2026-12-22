@@ -52,7 +52,7 @@ async function toWav(blob: Blob, from: number | null): Promise<Blob> {
 }
 
 async function hear(blob: Blob, from: number | null): Promise<string> {
-  const res = await fetch('/api/hear', { method: 'POST', headers: { 'content-type': 'audio/wav' }, body: await toWav(blob, from) })
+  const res = await fetch('/api/hear', { method: 'POST', headers: { 'content-type': 'audio/wav' }, signal: AbortSignal.timeout(40_000), body: await toWav(blob, from) })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body.error ?? "Couldn't work out what you said. Try again.")
   return body.text

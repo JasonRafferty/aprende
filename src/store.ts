@@ -111,7 +111,9 @@ export function streak(s = state) {
 
 // ---------- API ----------
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, { ...init, headers: { 'content-type': 'application/json', ...init?.headers } })
+  // A dead connection can leave a request hanging for minutes, and everything after it waiting. ChatGPT gets longer.
+  const ms = path === '/ops' || path === '/health' ? 15_000 : 100_000
+  const res = await fetch(`/api${path}`, { signal: AbortSignal.timeout(ms), ...init, headers: { 'content-type': 'application/json', ...init?.headers } })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)
   return body as T
