@@ -83,6 +83,16 @@ app.post('/api/words', async (c) => {
   return c.json({ words })
 })
 
+/** Look up the words of new phrases in the background, a few at a time, so taps are instant later. */
+async function prepareWords(list: Prompt[]) {
+  const todo = list.filter((p) => !db.getWords(p.es))
+  await Promise.all([0, 1, 2].map(async () => {
+    for (let p = todo.shift(); p; p = todo.shift()) {
+      try { db.saveWords(p.es, await ai.words(p.es, p.en)) } catch (e) { console.error('words', p.es, (e as Error).message) }
+    }
+  }))
+}
+
 app.post('/api/generate', async (c) => {
   needAI()
   const { about } = await c.req.json<{ about?: string }>()
@@ -92,6 +102,7 @@ app.post('/api/generate', async (c) => {
   const weak = [...new Set(st.attempts.filter((a) => level(a.score) === 0).slice(-20).map((a) => a.id))].map((id) => findPrompt(id)?.en).filter((x): x is string => !!x)
   const made = await ai.generate({ about: (about ?? '').trim().slice(0, 100), avoid: all.map((p) => p.en).slice(-250), relevant: voted(1), notRelevant: voted(-1), weak })
   db.savePrompts(made)
+  void prepareWords(made)
   return c.json({ prompts: made })
 })
 

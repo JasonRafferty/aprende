@@ -228,6 +228,7 @@ section:first-of-type h3.group{margin-top:0}
 .mark b{font-size:var(--t3)}
 .badge{display:grid;place-items:center;flex:none;min-width:60px;height:48px;padding:0 var(--s2);border-radius:var(--r1);color:#fff;font-weight:800;font-size:var(--t3);background:var(--bad)}
 .badge.s2{background:var(--ok)}.badge.s1{background:#b45f06}
+.badge.wait{background:var(--press);color:var(--ink)}
 .badge small{font-size:var(--t1);font-weight:600}
 .said{border:1px solid var(--line);border-radius:var(--r1);background:var(--bg);padding:var(--s3)}
 .said h3{margin:0 0 var(--s1);font-size:var(--t1);font-weight:600;color:var(--mute)}

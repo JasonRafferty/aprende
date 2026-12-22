@@ -6,7 +6,7 @@ import { MakeMore } from './Home.tsx'
 import { Icon } from './icons.tsx'
 import { canListen, listen } from './listen.ts'
 import { say } from './phrase.tsx'
-import { answerPrompt, nextPrompt, notRelevant, promptById, rateAnswer, retryPrompt, savePrompt, savedId, startRound, toggleRelevant, unsavePrompt, useStore } from './store.ts'
+import { answerPrompt, nextPrompt, notRelevant, promptById, rateAnswer, retryPrompt, savePrompt, savedId, startRound, submitAnswer, toggleRelevant, unsavePrompt, useStore, wordMeanings } from './store.ts'
 import { buzz, openSheet, toast } from './ui.tsx'
 import { Words } from './Words.tsx'
 
@@ -37,11 +37,12 @@ export function Learn({ home }: { home: () => void }) {
       </div>
     )
   }
+  const answered = Boolean(r.result || r.pending)
   const liked = s.votes[p.id] === 1
   return (
     <div className="learn">
       <div className="learn-top"><span>Question {r.i + 1} of {r.ids.length}</span></div>
-      <div className="bar"><i style={{ width: `${((r.i + (r.result ? 1 : 0)) / r.ids.length) * 100}%` }} /></div>
+      <div className="bar"><i style={{ width: `${((r.i + (answered ? 1 : 0)) / r.ids.length) * 100}%` }} /></div>
       <div className="tile">
         <span className="chip">{topicName(p.topic)}</span>
         <p className="ask">How would you say…</p>
@@ -50,9 +51,9 @@ export function Learn({ home }: { home: () => void }) {
           <button className={`btn ${liked ? 'on' : ''}`} aria-pressed={liked} onClick={() => { buzz(10); toggleRelevant(p.id) }}><Icon n="check" />Relevant</button>
           <button className="btn" onClick={() => { buzz(10); toast("Won't ask that again", notRelevant(p.id)) }}><Icon n="x" />Not relevant</button>
         </div>
-        {!r.result && <Answer key={p.id} p={p} />}
+        {!answered && <Answer key={p.id} p={p} />}
       </div>
-      {r.result && <Result p={p} r={r.result} last={r.i + 1 === r.ids.length} />}
+      {answered && <Result p={p} r={r.result} said={r.pending ?? null} last={r.i + 1 === r.ids.length} />}
     </div>
   )
 }
@@ -73,28 +74,14 @@ function Answer({ p }: { p: Prompt }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const rec = useRef<ReturnType<typeof listen> | null>(null)
-  /** what to send again if the rating failed */
-  const last = useRef<{ heard: string[]; typed: boolean } | null>(null)
   useEffect(() => () => rec.current?.cancel(), [])
+  // have the answer's word meanings ready by the time it is shown
+  useEffect(() => { wordMeanings(p.es, p.en).catch(() => {}) }, [p.id])
 
-  const rate = async (heard: string[], typed: boolean) => {
-    last.current = { heard, typed }
-    setBusy(true)
-    setErr('')
-    try {
-      const r = await rateAnswer(p.id, heard, typed)
-      buzz(level(r.score) === 2 ? 15 : [30, 50, 30])
-      answerPrompt(p.id, r)
-    } catch (e) {
-      setErr(`Couldn't get a rating: ${(e as Error).message}`)
-      setBusy(false)
-    }
-  }
   const mic = () => {
     if (live) return rec.current?.stop()
     setErr('')
     setText('')
-    last.current = null
     setLive(true)
     buzz(12)
     rec.current = listen({
@@ -103,7 +90,7 @@ function Answer({ p }: { p: Prompt }) {
         setLive(false)
         setBusy(false)
         if (error) setErr(error)
-        else if (words) { setText(words); void rate([words], false) }
+        else if (words) submitAnswer(p, words, false)
       },
     })
   }
@@ -119,8 +106,8 @@ function Answer({ p }: { p: Prompt }) {
           <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Type it in Spanish" aria-label="Your answer in Spanish"
             lang="es-AR" autoComplete="off" autoCorrect="off" spellCheck={false} disabled={busy} />
           <div className="row">
-            <button className="btn pri wide" disabled={busy || !text.trim() || !s.online} onClick={() => rate([text.trim()], true)}>
-              {busy ? <><span className="spin" />Rating…</> : 'Check my answer'}
+            <button className="btn pri wide" disabled={busy || !text.trim() || !s.online} onClick={() => submitAnswer(p, text.trim(), true)}>
+              Check my answer
             </button>
           </div>
         </>
@@ -129,19 +116,16 @@ function Answer({ p }: { p: Prompt }) {
           <button className={`mic ${live ? 'live' : ''}`} aria-label={live ? 'Stop' : 'Record your answer'} disabled={busy || !s.online} onClick={mic}>
             {busy ? <span className="spin" /> : <Icon n={live ? 'stop' : 'mic'} />}
           </button>
-          <div className="live-text" lang="es-AR" aria-live="polite">{text || (live ? 'Listening…' : busy ? 'Got it' : 'Tap and say it in Spanish')}</div>
-          {busy && <div className="mute">{text ? 'Rating how you said it…' : 'Writing down your Spanish…'}</div>}
+          <div className="live-text" lang="es-AR" aria-live="polite">{live ? 'Listening…' : busy ? 'Got it' : 'Tap and say it in Spanish'}</div>
+          {busy && <div className="mute">Writing down your Spanish…</div>}
         </div>
       )}
       {!s.online && <p className="hint err">You're offline. Ratings need the internet.</p>}
       {err && <p className="hint err" role="alert">{err}</p>}
-      {err && last.current && !busy && !live && (
-        <div className="row"><button className="btn wide" onClick={() => rate(last.current!.heard, last.current!.typed)}>Try the rating again</button></div>
-      )}
       <div className="row alts">
         <button className="btn" disabled={busy} onClick={dontKnow}>I don't know</button>
         {canListen && (
-          <button className="btn" disabled={busy} onClick={() => { rec.current?.cancel(); setLive(false); setText(''); setErr(''); last.current = null; setTyping(!typing) }}>
+          <button className="btn" disabled={busy} onClick={() => { rec.current?.cancel(); setLive(false); setText(''); setErr(''); setTyping(!typing) }}>
             <Icon n={typing ? 'mic' : 'pen'} />{typing ? 'Say it' : 'Type it'}
           </button>
         )}
@@ -157,31 +141,51 @@ const Play = ({ es }: { es: string }) => (
   </div>
 )
 
-function Result({ p, r, last }: { p: Prompt; r: Rating; last: boolean }) {
-  const lv = level(r.score)
+/** Asks ChatGPT for the rating while you already have the answer. Also picks up where it left off if you closed the app. */
+function Rate({ p, said }: { p: Prompt; said: { heard: string; typed: boolean } }) {
+  const [err, setErr] = useState('')
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    let here = true
+    setErr('')
+    rateAnswer(p.id, [said.heard], said.typed).then((r) => {
+      if (!here) return
+      buzz(level(r.score) === 2 ? 15 : [30, 50, 30])
+      answerPrompt(p.id, r)
+    }, (e: Error) => here && setErr(navigator.onLine ? `Couldn't get a rating: ${e.message}` : "You're offline, so it can't be rated yet."))
+    return () => { here = false }
+  }, [p.id, said, n])
+  return err ? (
+    <div role="alert"><p className="hint err">{err}</p><button className="btn wide" onClick={() => setN(n + 1)}>Try the rating again</button></div>
+  ) : <div className="mark" role="status"><span className="badge wait"><span className="spin" /></span><b>Rating it…</b></div>
+}
+
+function Result({ p, r, said, last }: { p: Prompt; r: Rating | null; said: { heard: string; typed: boolean } | null; last: boolean }) {
+  const lv = level(r?.score ?? 0)
+  const heard = r?.heard ?? said?.heard
   return (
     <div className="tile result">
-      <div className="mark" role="status">
+      {!r ? said && <Rate p={p} said={said} /> : <div className="mark" role="status">
         {r.score > 0 && <span className={`badge s${lv}`}><span>{r.score}<small>/10</small></span></span>}
         <b>{r.score > 0 ? VERDICT[lv] : "Here's how"}</b>
-      </div>
-      {r.feedback && <p>{r.feedback}</p>}
+      </div>}
+      {r?.feedback && <p>{r.feedback}</p>}
       <div className="said model">
         <h3>How an Argentine says it <span>· tap a word</span></h3>
         <div className="es"><Words es={p.es} en={p.en} /></div>
         <div className="mute">{p.tip}</div>
         <Play es={p.es} />
       </div>
-      {r.heard && (
+      {heard && (
         <div className="said">
           <h3>What I heard you say</h3>
-          <div><Words es={r.heard} /></div>
+          <div><Words es={heard} like={p.es} /></div>
         </div>
       )}
-      {r.fixed && r.fixed !== p.es && (
+      {r?.fixed && r.fixed !== p.es && (
         <div className="said">
           <h3>Your version, put right</h3>
-          <div className="es"><Words es={r.fixed} /></div>
+          <div className="es"><Words es={r.fixed} like={p.es} /></div>
           <Play es={r.fixed} />
         </div>
       )}
@@ -189,7 +193,7 @@ function Result({ p, r, last }: { p: Prompt; r: Rating; last: boolean }) {
         <button className="btn" onClick={retryPrompt}><Icon n={canListen ? 'mic' : 'pen'} />Try again</button>
         <SaveButton p={p} />
       </div>
-      <button className="btn pri wide big" onClick={nextPrompt}>{last ? 'Finish' : 'Next'}</button>
+      <button className="btn pri wide big" disabled={!r} onClick={nextPrompt}>{last ? 'Finish' : 'Next'}</button>
     </div>
   )
 }

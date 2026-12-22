@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
 import { dueQuestions, pickQuestions } from '../shared/learn.ts'
+import { sameAnswer } from '../shared/match.ts'
+import { WORDS } from '../shared/words.ts'
 import { BOOK_TOPIC, PROMPTS, TOPICS } from '../shared/prompts.ts'
 import type { Cat, Explanation, Op, Phrase, Prompt, Rating, ServerState, Word } from '../shared/types.ts'
 
@@ -18,6 +20,8 @@ export interface Round {
   scores: number[]
   /** the current question's rating, once answered */
   result: Rating | null
+  /** what you said, while its rating is on the way */
+  pending?: { heard: string; typed: boolean } | null
   /** first score for the current question; later tries don't change your stats */
   first: number | null
 }
@@ -225,6 +229,13 @@ const begin = (src: Source, ids: string[]) => set({ round: ids.length ? { src, i
 export const roundOpen = (s = state) => (s.round && s.round.i < s.round.ids.length ? s.round : null)
 
 /** Save the rating, unless you've already moved on from that question. */
+/** You've answered: a word-for-word match is 10/10 at once, anything else goes to ChatGPT while you see the answer. */
+export function submitAnswer(p: Prompt, heard: string, typed: boolean) {
+  const r = state.round
+  if (!r || r.ids[r.i] !== p.id || r.result) return
+  if (sameAnswer(heard, p.es, !typed)) answerPrompt(p.id, { score: 10, feedback: '', fixed: '', heard })
+  else set({ round: { ...r, pending: { heard, typed } } })
+}
 export function answerPrompt(id: string, result: Rating) {
   const r = state.round
   if (!r || r.ids[r.i] !== id || r.result) return
@@ -232,12 +243,12 @@ export function answerPrompt(id: string, result: Rating) {
     push({ t: 'attempt', id, score: result.score, ts: ts() })
     markDay()
   }
-  set({ round: { ...r, result, first: r.first ?? result.score } })
+  set({ round: { ...r, result, pending: null, first: r.first ?? result.score } })
 }
-export const retryPrompt = () => state.round && set({ round: { ...state.round, result: null } })
+export const retryPrompt = () => state.round && set({ round: { ...state.round, result: null, pending: null } })
 export function nextPrompt() {
   const r = state.round
-  if (r?.first != null) set({ round: { ...r, i: r.i + 1, scores: [...r.scores, r.first], result: null, first: null } })
+  if (r?.first != null) set({ round: { ...r, i: r.i + 1, scores: [...r.scores, r.first], result: null, pending: null, first: null } })
 }
 
 /** Relevant: asked more, and more like it. Tap again to clear. */
@@ -252,7 +263,7 @@ export function notRelevant(id: string) {
     else {
       const swap = r.src === 'due' || r.src === 'new' ? [] : pick(pool(r.src), 1, r.ids)
       const ids = [...r.ids.slice(0, r.i), ...swap, ...r.ids.slice(r.i + 1)]
-      set({ round: ids.length ? { ...r, ids } : null })
+      set({ round: ids.length ? { ...r, ids, pending: null } : null })
     }
   }
   return () => {
@@ -281,9 +292,12 @@ export async function generatePrompts(about: string) {
 export const wordKey = (w: string) => w.toLocaleLowerCase('es').normalize('NFC')
 const meanings = load<Record<string, Word[]>>(K.words, {})
 const asking = new Map<string, Promise<Word[]>>()
+/** Meanings already on the phone: built-in phrases ship with the app, others were looked up earlier. */
+export const knownMeanings = (es: string): Word[] | null => WORDS[es] ?? meanings[es] ?? null
 /** Meanings for every word in a phrase. Asked once per phrase, then kept on the phone. */
 export function wordMeanings(es: string, en = ''): Promise<Word[]> {
-  if (meanings[es]) return Promise.resolve(meanings[es])
+  const known = knownMeanings(es)
+  if (known) return Promise.resolve(known)
   let p = asking.get(es)
   if (!p) {
     p = api<{ words: Word[] }>('/words', { method: 'POST', body: JSON.stringify({ es, en }) })

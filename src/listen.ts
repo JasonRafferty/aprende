@@ -10,6 +10,8 @@ const MAX_MS = 12_000
 const START_MS = 6_000
 /** finished speaking after this much quiet */
 const QUIET_MS = 1_300
+/** start writing it down after this much, in case you have finished */
+const EARLY_MS = 400
 const NOTHING = "I didn't hear anything. Tap the mic and try again."
 
 const micError = (e: unknown) => {
@@ -73,14 +75,27 @@ export function listen(on: { recorded: () => void; end: (text: string, error?: s
       const parts: Blob[] = []
       let spoke = false
       let byHand = false
-      rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
+      let lastLoud = 0
+      /** words worked out during a pause; only good if you said nothing more after it */
+      let early: { at: number; text: Promise<string> } | null = null
+      let wantEarly = false
+      let tries = 0
+      rec.ondataavailable = (e) => {
+        if (e.data.size) parts.push(e.data)
+        if (!wantEarly || over || rec.state === 'inactive') return
+        wantEarly = false
+        const text = hear(new Blob(parts, { type: rec.mimeType }))
+        text.catch(() => {}) // falls back to the full recording
+        early = { at: Date.now(), text }
+      }
       rec.onstop = async () => {
         release()
         if (over) return
         if (!spoke && !byHand) return end('', NOTHING)
         on.recorded()
         try {
-          const text = await hear(new Blob(parts, { type: rec.mimeType }))
+          const full = () => hear(new Blob(parts, { type: rec.mimeType }))
+          const text = early && early.at > lastLoud ? await early.text.catch(full) : await full()
           end(text, text ? undefined : NOTHING)
         } catch (e) {
           end('', navigator.onLine ? (e as Error).message : "You're offline. Try again when you have signal.")
@@ -95,7 +110,6 @@ export function listen(on: { recorded: () => void; end: (text: string, error?: s
       void ctx.resume()
       const buf = new Float32Array(meter.fftSize)
       const t0 = Date.now()
-      let lastLoud = 0
       let floor = 0.01
       rec.start()
       timer = setInterval(() => {
@@ -104,6 +118,12 @@ export function listen(on: { recorded: () => void; end: (text: string, error?: s
         const now = Date.now()
         if (level > Math.max(0.012, floor * 3)) { spoke = true; lastLoud = now }
         else floor = floor * 0.9 + level * 0.1
+        // At most twice, so someone who pauses a lot doesn't queue up work on the server
+        if (spoke && tries < 2 && now - lastLoud > EARLY_MS && !wantEarly && !(early && early.at > lastLoud)) {
+          tries++
+          wantEarly = true
+          rec.requestData()
+        }
         if (now - t0 > MAX_MS || (spoke ? now - lastLoud > QUIET_MS : now - t0 > START_MS)) stop()
       }, 60)
     } catch (e) {
