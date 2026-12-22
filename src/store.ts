@@ -256,6 +256,13 @@ export function nextPrompt() {
   if (r?.first != null) set({ round: { ...r, i: r.i + 1, scores: [...r.scores, r.first], result: null, pending: null, first: null } })
 }
 
+/** Move on without a rating. An earlier score for this question still counts. */
+export function skipPrompt() {
+  const r = state.round
+  if (r?.first != null) return nextPrompt()
+  if (r) set({ round: { ...r, i: r.i + 1, result: null, pending: null } })
+}
+
 /** Relevant: asked more, and more like it. Tap again to clear. */
 export const toggleRelevant = (id: string) => push({ t: 'vote', id, v: state.votes[id] === 1 ? 0 : 1, ts: ts() })
 /** Not relevant: never asked again. Swaps in another question, or moves on if already answered. Returns an undo. */

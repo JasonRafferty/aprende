@@ -6,7 +6,7 @@ import { MakeMore } from './Home.tsx'
 import { Icon } from './icons.tsx'
 import { canListen, listen } from './listen.ts'
 import { say } from './phrase.tsx'
-import { answerPrompt, nextPrompt, notRelevant, promptById, rateAnswer, restoreAt, retryPrompt, savePrompt, savedId, startRound, submitAnswer, toggleRelevant, unsavePrompt, useStore, wordMeanings } from './store.ts'
+import { answerPrompt, nextPrompt, notRelevant, promptById, rateAnswer, restoreAt, retryPrompt, skipPrompt, savePrompt, savedId, startRound, submitAnswer, toggleRelevant, unsavePrompt, useStore, wordMeanings } from './store.ts'
 import { buzz, openSheet, toast } from './ui.tsx'
 import { Words } from './Words.tsx'
 
@@ -159,19 +159,28 @@ const Play = ({ es }: { es: string }) => (
   </div>
 )
 
+/** Offer to skip once a rating has taken this long */
+const SLOW_MS = 10_000
+
 /** Asks ChatGPT for the rating while you already have the answer. Also picks up where it left off if you closed the app. */
-function Rate({ p, said }: { p: Prompt; said: { heard: string; typed: boolean } }) {
+function Rate({ p, said, stuck }: { p: Prompt; said: { heard: string; typed: boolean }; stuck: (yes: boolean) => void }) {
   const [err, setErr] = useState('')
   const [n, setN] = useState(0)
   useEffect(() => {
     let here = true
     setErr('')
+    stuck(false)
+    const slow = setTimeout(() => stuck(true), SLOW_MS)
     rateAnswer(p.id, [said.heard], said.typed).then((r) => {
       if (!here) return
       buzz(level(r.score) === 2 ? 15 : [30, 50, 30])
       answerPrompt(p.id, r)
-    }, (e: Error) => here && setErr(navigator.onLine ? `Couldn't get a rating: ${e.message}` : "You're offline, so it can't be rated yet."))
-    return () => { here = false }
+    }, (e: Error) => {
+      if (!here) return
+      stuck(true)
+      setErr(navigator.onLine ? `Couldn't get a rating: ${e.message}` : "You're offline, so it can't be rated yet.")
+    })
+    return () => { here = false; clearTimeout(slow) }
   }, [p.id, said, n])
   return err ? (
     <div role="alert"><p className="hint err">{err}</p><button className="btn wide" onClick={() => setN(n + 1)}>Try the rating again</button></div>
@@ -179,11 +188,12 @@ function Rate({ p, said }: { p: Prompt; said: { heard: string; typed: boolean } 
 }
 
 function Result({ p, r, said, last }: { p: Prompt; r: Rating | null; said: { heard: string; typed: boolean } | null; last: boolean }) {
+  const [stuck, setStuck] = useState(false)
   const lv = level(r?.score ?? 0)
   const heard = r?.heard ?? said?.heard
   return (
     <div className="tile result">
-      {!r ? said && <Rate p={p} said={said} /> : <div className="mark" role="status">
+      {!r ? said && <Rate p={p} said={said} stuck={setStuck} /> : <div className="mark" role="status">
         {r.score > 0 && <span className={`badge s${lv}`}><span>{r.score}<small>/10</small></span></span>}
         <b>{r.score > 0 ? VERDICT[lv] : "Here's how"}</b>
       </div>}
@@ -211,7 +221,9 @@ function Result({ p, r, said, last }: { p: Prompt; r: Rating | null; said: { hea
         <button className="btn" onClick={retryPrompt}><Icon n={canListen ? 'mic' : 'pen'} />Try again</button>
         <SaveButton p={p} />
       </div>
-      <button className="btn pri wide big" disabled={!r} onClick={nextPrompt}>{last ? 'Finish' : 'Next'}</button>
+      {!r && stuck
+        ? <button className="btn wide big" onClick={skipPrompt}>Skip, don't count it</button>
+        : <button className="btn pri wide big" disabled={!r} onClick={nextPrompt}>{last ? 'Finish' : 'Next'}</button>}
     </div>
   )
 }
