@@ -335,6 +335,11 @@ async function connect() {
 export async function boot() {
   addEventListener('online', () => { set({ online: true }); void connect() })
   addEventListener('offline', () => set({ online: false, aiReady: false }))
-  setInterval(() => state.pending.length && void sync(), 30_000)
+  // One failed request doesn't mean you're offline for good: keep checking, and check when you come back to the app
+  setInterval(() => {
+    if (!document.hidden && (!state.online || !state.aiReady)) void connect()
+    else if (state.pending.length) void sync()
+  }, 10_000)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void connect() })
   await connect()
 }
