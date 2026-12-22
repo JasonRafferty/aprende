@@ -45,7 +45,7 @@ export function Learn({ home }: { home: () => void }) {
     <div className="learn">
       <div className="learn-top"><span>Question {r.i + 1} of {r.ids.length}</span></div>
       <div className="bar"><i style={{ width: `${((r.i + (answered ? 1 : 0)) / r.ids.length) * 100}%` }} /></div>
-      <div className="tile">
+      <div className="tile" key={p.id}>
         <span className="chip">{topicName(p.topic)}</span>
         <p className="ask">How would you say…</p>
         <div className="q">{p.en}</div>

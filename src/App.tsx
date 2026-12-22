@@ -28,6 +28,14 @@ export function App() {
   const [cat, setCat] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  // Back from a refresh: show a tick for a moment
+  const [refreshed, setRefreshed] = useState(() => { try { return sessionStorage.getItem('ap.refreshed') === '1' } catch { return false } })
+  useEffect(() => {
+    if (!refreshed) return
+    try { sessionStorage.removeItem('ap.refreshed') } catch { /* blocked */ }
+    const t = setTimeout(() => setRefreshed(false), 1600)
+    return () => clearTimeout(t)
+  }, [])
   const main = useRef<HTMLElement>(null)
   const scrolls = useRef<Record<string, number>>({})
   const hist = useRef<string[]>([])
@@ -209,9 +217,9 @@ export function App() {
           <Sun className="sun" spin />
           <h1>Aprendé</h1>
           {!s.online && <span className="pill">Offline</span>}
-          {n > 0 && <span className="streak" aria-label={`${n} day streak`}><Icon n="flame" />{n}</span>}
-          <button className={`gear refresh ${refreshing ? 'busy' : ''}`} aria-label="Refresh" disabled={refreshing}
-            onClick={async () => { setRefreshing(true); if (!(await refresh())) { setRefreshing(false); toast("Couldn't refresh. You're offline") } }}><Icon n="refresh" /></button>
+          {n > 0 && <span className="streak" key={n} aria-label={`${n} day streak`}><Icon n="flame" />{n}</span>}
+          <button className={`gear refresh ${refreshing ? 'busy' : refreshed ? 'done' : ''}`} aria-label="Refresh" disabled={refreshing}
+            onClick={async () => { setRefreshing(true); if (!(await refresh())) { setRefreshing(false); toast("Couldn't refresh. You're offline") } }}><Icon n={refreshed ? 'check' : 'refresh'} /></button>
           <button className="gear" aria-label="Settings" onClick={() => go('settings')}><Icon n="cog" /></button>
         </header>
         <main ref={main}>

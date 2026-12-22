@@ -14,6 +14,7 @@ export async function refresh(): Promise<boolean> {
       await new Promise<void>((r) => sw.addEventListener('statechange', () => (sw.state === 'activated' || sw.state === 'redundant') && r()))
   }
   await Promise.race([update().catch(() => {}), wait(8000)])
+  try { sessionStorage.setItem('ap.refreshed', '1') } catch { /* blocked */ }
   location.reload()
   return true
 }

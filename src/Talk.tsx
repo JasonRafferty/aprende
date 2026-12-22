@@ -45,7 +45,7 @@ export function Talk({ home }: { home: () => void }) {
         <div className="chat">
           {t.turns.slice(0, -1).map((x, i) => <Past key={i} turn={x} />)}
           <Bubble key={`${t.i}-${t.turns.length}`} line={turn.line} aloud={!said && !r} />
-          {said && <div className="bubble me"><Words es={said.heard} /></div>}
+          {said && <div className="bubble me now"><Words es={said.heard} /></div>}
         </div>
         {!said && !r && (
           <div className="tile">
@@ -90,7 +90,7 @@ function Bubble({ line, aloud }: { line: Line; aloud: boolean }) {
     return () => { clearTimeout(t); hush() }
   }, [])
   return (
-    <div className="bubble">
+    <div className="bubble now">
       <div className="es"><Words es={line.es} en={line.en} /></div>
       {en && <div className="mute">{line.en}</div>}
       <div className="row">
