@@ -9,7 +9,7 @@ import { toast } from './ui.tsx'
 export function Settings() {
   const s = useStore()
   const [, bump] = useState(0)
-  useEffect(() => { onVoices(() => bump((n) => n + 1)) }, [])
+  useEffect(() => { const off = onVoices(() => bump((n) => n + 1)); return () => { off() } }, [])
   const [cat, setCat] = useState('')
   const [imp, setImp] = useState('')
   let parsed: Backup | null = null

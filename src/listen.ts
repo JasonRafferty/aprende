@@ -78,10 +78,13 @@ export function listen(on: { recorded: () => void; level: (loud: number) => void
     }
     let timer: ReturnType<typeof setInterval> | undefined
     let frame = 0
+    // Leaving the app or locking the phone turns the mic off and drops the recording
+    const away = () => { if (document.hidden) { end(''); release() } }
     /** held on to, or the browser may tidy it away mid-recording and the volume reads zero */
     let input: MediaStreamAudioSourceNode | undefined
-    release = () => { clearInterval(timer); cancelAnimationFrame(frame); input?.disconnect(); stream.getTracks().forEach((t) => t.stop()); if (ctx.state !== 'closed') void ctx.close() }
+    release = () => { clearInterval(timer); cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', away); input?.disconnect(); stream.getTracks().forEach((t) => t.stop()); if (ctx.state !== 'closed') void ctx.close() }
     if (over) return release()
+    document.addEventListener('visibilitychange', away)
     try {
       const rec = new MediaRecorder(stream)
       const parts: Blob[] = []
