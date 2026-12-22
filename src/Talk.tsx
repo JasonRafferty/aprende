@@ -36,7 +36,11 @@ export function Talk({ home }: { home: () => void }) {
   return (
     <>
       <div className="learn">
-        <div className="learn-top"><span>Conversation {t.i + 1} of {t.ids.length}</span></div>
+        <div className="learn-top talk-top">
+          <span>Conversation {t.i + 1} of {t.ids.length}</span>
+          {/* always there, in case this one goes on too long */}
+          <button className="btn" onClick={nextTalk}>{last ? 'Finish' : 'Next conversation'}<Icon n="next" /></button>
+        </div>
         <div className="bar"><i style={{ width: `${((t.i + (r && !r.next ? 1 : 0)) / t.ids.length) * 100}%` }} /></div>
         <div className="chat">
           {t.turns.slice(0, -1).map((x, i) => <Past key={i} turn={x} />)}

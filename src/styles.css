@@ -254,6 +254,8 @@ section:first-of-type h3.group{margin-top:0}
 .learn .done .es{font-size:var(--t5);font-weight:800;line-height:1.2}
 .btn.big{min-height:56px;font-size:var(--t2)}
 /* conversation */
+.talk-top{align-items:center}
+.talk-top .btn{font-size:var(--t1);padding:var(--s1) var(--s3)}
 .chat{display:grid;gap:var(--s3)}
 .bubble{justify-self:start;max-width:88%;padding:var(--s3) var(--s4);border-radius:var(--r2);border-bottom-left-radius:var(--s1);background:var(--soft);border:1px solid var(--line)}
 .bubble .es{font-weight:800;font-size:var(--t3);line-height:1.3}

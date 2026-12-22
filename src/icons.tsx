@@ -19,6 +19,7 @@ const P = {
   refresh: <><path d="M20 11a8 8 0 0 0-14.3-4L3 10" /><path d="M3 4v6h6" /><path d="M4 13a8 8 0 0 0 14.3 4l2.7-3" /><path d="M21 20v-6h-6" /></>,
   chart: <path d="M5 20v-7M12 20V4M19 20v-11" />,
   back: <path d="M15 5l-7 7 7 7" />,
+  next: <path d="M9 5l7 7-7 7" />,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,
   flame: <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.6 1.2 2.5 2 2.5-.5-3 .2-5.6 1-8z" />,
   cloud: <path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z" />,
