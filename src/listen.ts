@@ -123,12 +123,17 @@ export function listen(on: { recorded: () => void; level: (loud: number) => void
       const buf = new Float32Array(meter.fftSize)
       const t0 = Date.now()
       let floor = 0.01
+      let shown = 0
       rec.start()
       timer = setInterval(() => {
         meter.getFloatTimeDomainData(buf)
         const level = Math.sqrt(buf.reduce((n, x) => n + x * x, 0) / buf.length)
         const now = Date.now()
-        on.level(Math.min(1, level / (Math.max(0.012, floor * 3) * 4))) // 0 quiet, 1 loud; 0.25 counts as speaking
+        // How loud it sounds rather than raw volume: 0 at the room's background noise, 1 for a clear voice. Rises fast, falls gently.
+        const db = 20 * Math.log10(Math.max(level, 1e-5))
+        const heard = Math.min(1, Math.max(0, (db - Math.max(-50, 20 * Math.log10(floor) + 6)) / 22))
+        shown = Math.max(heard, shown * 0.82)
+        on.level(shown)
         const loud = now - t0 > SETTLE_MS && level > Math.max(0.012, floor * 3)
         run = loud ? run + 1 : 0
         if (!spoke && run >= LOUD_RUN) { spoke = true; from = Math.max(0, (now - t0) / 1000 - LEAD) }
