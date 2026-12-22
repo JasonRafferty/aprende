@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LIBRARY } from '../shared/phrases.ts'
 import type { Phrase } from '../shared/types.ts'
+import { trapBack } from './back.ts'
 import { Home } from './Home.tsx'
 import { Icon, Sun, type IconName } from './icons.tsx'
 import { Library } from './Library.tsx'
@@ -49,18 +50,25 @@ export function App() {
     const rank = (x: string) => (PAGES.includes(x) ? 99 : ORDER.indexOf(x))
     setDir(fromBack || rank(t) < rank(cur) ? 'in-l' : 'in-r')
     setTab(t)
-    history.replaceState(null, '', `#${t}`)
   }
   const back = () => {
     if (sheetOpen()) return closeSheet()
     if (nav.current.tab === 'library' && nav.current.searching) { setSearching(false); setQuery(''); return }
     if (nav.current.tab === 'library' && nav.current.cat) return setCat(null)
-    if (PAGES.includes(nav.current.tab) && !hist.current.length) return go('home', true)
-    const t = hist.current.pop()
-    if (t) go(t, true)
+    go(hist.current.pop() ?? 'home', true)
   }
   const goRef = useRef(go); goRef.current = go
   const backRef = useRef(back); backRef.current = back
+
+  // the phone's back button goes back a screen, and never closes the app
+  useEffect(() => trapBack(() => backRef.current()), [])
+  // keep the address in step with the screen (a back press restores an older one)
+  useEffect(() => {
+    const sync = () => history.replaceState(history.state, '', `#${nav.current.tab}`)
+    sync()
+    addEventListener('popstate', sync)
+    return () => removeEventListener('popstate', sync)
+  }, [tab])
 
   // restore this tab's scroll position and replay the slide-in
   useLayoutEffect(() => {
