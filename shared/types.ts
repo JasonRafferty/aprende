@@ -39,6 +39,23 @@ export interface Explanation {
   updatedAt: number
 }
 
+/** Something to say in Spanish, asked in English */
+export interface Prompt {
+  id: string
+  topic: string
+  en: string
+  /** A natural Argentine way to say it (other ways are accepted too) */
+  es: string
+  tip: string
+}
+
+/** One answered question: score 0-10 */
+export interface Attempt {
+  id: string
+  score: number
+  ts: number
+}
+
 /** A change made on the phone, sent to the server (idempotent, applied in order). */
 export type Op =
   | { t: 'add'; id: string; ts: number }
@@ -47,6 +64,9 @@ export type Op =
   | { t: 'unmine'; id: string; ts: number }
   | { t: 'cat'; cat: Cat; ts: number }
   | { t: 'day'; day: string; ts: number }
+  | { t: 'attempt'; id: string; score: number; ts: number }
+  /** 1 relevant, -1 not relevant (never asked again), 0 cleared */
+  | { t: 'vote'; id: string; v: number; ts: number }
   | { t: 'restore'; book: string[]; mine: Phrase[]; cats: Cat[]; ts: number }
 
 /** Everything the server keeps for you */
@@ -55,6 +75,10 @@ export interface ServerState {
   mine: Phrase[]
   cats: Cat[]
   days: string[]
+  attempts: Attempt[]
+  votes: Record<string, number>
+  /** questions ChatGPT has written for you */
+  prompts: Prompt[]
 }
 
 /** ChatGPT's rating of something you said out loud on the Home screen */

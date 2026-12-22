@@ -1,16 +1,21 @@
-/** Everyday things to say, asked in English on the Home screen. */
-export interface Prompt {
-  id: string
-  topic: string
-  en: string
-  /** A natural Argentine way to say it (other ways are accepted too) */
-  es: string
-  tip: string
-}
+import type { Prompt } from './types.ts'
 
-/** [topic, [English, Argentine Spanish, tip][]]. Ids come from the position, so only add to the end of a topic. */
-const RAW: [string, string, [string, string, string][]][] = [
-  ['me', 'About me', [
+/** Learn topics. `cat` is the My Book situation a saved phrase goes under. */
+export const TOPICS = [
+  { id: 'me', name: 'About me', cat: 'saludos' },
+  { id: 'feel', name: 'Feelings', cat: 'familia' },
+  { id: 'food', name: 'Food', cat: 'cafe' },
+  { id: 'plans', name: 'Plans', cat: 'familia' },
+  { id: 'home', name: 'At home', cat: 'familia' },
+  { id: 'chat', name: 'Talking to people', cat: 'saludos' },
+  { id: 'out', name: 'Out and about', cat: 'transporte' },
+]
+export const BOOK_TOPIC = 'book'
+export const topicName = (id: string) => (id === BOOK_TOPIC ? 'My Book' : TOPICS.find((t) => t.id === id)?.name ?? 'Other')
+
+/** Everyday things to say: [topic, [English, Argentine Spanish, tip][]]. Ids come from the position, so only add to the end of a topic. */
+const RAW: [string, [string, string, string][]][] = [
+  ['me', [
     ["I'm learning Spanish", 'Estoy aprendiendo español', 'estoy + -ando/-iendo = doing it right now'],
     ["I'm from England", 'Soy de Inglaterra', 'soy for where you are from'],
     ['I speak a little Spanish', 'Hablo un poco de español', 'un poco de = a little'],
@@ -20,7 +25,7 @@ const RAW: [string, string, [string, string, string][]][] = [
     ["I've been learning for a month", 'Hace un mes que estoy aprendiendo', 'hace + time + que = for how long'],
     ['I like Argentine music', 'Me gusta la música argentina', 'Literally "it pleases me", and you need la'],
   ]],
-  ['feel', 'Feelings', [
+  ['feel', [
     ["I'm feeling tired", 'Estoy cansado', 'cansada if you are a woman'],
     ["I'm hungry", 'Tengo hambre', 'In Spanish you have hunger'],
     ["I'm really thirsty", 'Tengo mucha sed', 'mucha, because sed is feminine'],
@@ -31,7 +36,7 @@ const RAW: [string, string, [string, string, string][]][] = [
     ["I'm bored", 'Estoy aburrido', 'aburrida if you are a woman. soy aburrido = I am boring!'],
     ['I slept badly', 'Dormí mal', 'Stress the end: dorMÍ'],
   ]],
-  ['food', 'Food', [
+  ['food', [
     ['When are we eating?', '¿Cuándo comemos?', 'The simple present works fine for plans'],
     ['What are we having for dinner?', '¿Qué cenamos?', 'cenar = to have dinner'],
     ['Do you want something to drink?', '¿Querés tomar algo?', 'querés, not quieres. tomar = to drink'],
@@ -42,7 +47,7 @@ const RAW: [string, string, [string, string, string][]][] = [
     ["I don't eat meat", 'No como carne', 'Brave thing to say in Argentina'],
     ['Do you want a coffee?', '¿Querés un café?', 'querés, not quieres'],
   ]],
-  ['plans', 'Plans', [
+  ['plans', [
     ['What are you doing today?', '¿Qué hacés hoy?', 'hacés, not haces'],
     ["Let's go out for a walk", 'Vamos a caminar', 'vamos a = let us, or we are going to'],
     ['What time are we leaving?', '¿A qué hora salimos?', 'Start with a: at what time'],
@@ -54,7 +59,7 @@ const RAW: [string, string, [string, string, string][]][] = [
     ["I'm going to bed", 'Me voy a dormir', 'Literally "I am off to sleep"'],
     ['What do you want to do this weekend?', '¿Qué querés hacer el fin de semana?', 'People also say el finde'],
   ]],
-  ['home', 'At home', [
+  ['home', [
     ['Where are my keys?', '¿Dónde están mis llaves?', 'llaves → "SHA-bes"'],
     ["I'm going to have a shower", 'Me voy a bañar', 'bañarse covers baths and showers'],
     ['Can you help me?', '¿Me ayudás?', 'ayudás → "a-shu-DAS"'],
@@ -64,7 +69,7 @@ const RAW: [string, string, [string, string, string][]][] = [
     ["I'll be right back", 'Ya vuelvo', 'ya starts with the "sh" sound'],
     ['We need to buy milk', 'Tenemos que comprar leche', 'tener que = to have to'],
   ]],
-  ['chat', 'Talking to people', [
+  ['chat', [
     ['How was your day?', '¿Cómo te fue hoy?', 'Literally "how did it go for you today"'],
     ['Can you repeat that?', '¿Me lo repetís?', 'repetís, stress on the end'],
     ['Can you speak more slowly?', '¿Podés hablar más despacio?', 'podés, not puedes'],
@@ -78,7 +83,7 @@ const RAW: [string, string, [string, string, string][]][] = [
     ["Don't worry", 'No te preocupes', 'No hay drama is the casual version'],
     ['I miss you', 'Te extraño', 'extrañar, not echar de menos'],
   ]],
-  ['out', 'Out and about', [
+  ['out', [
     ['Where is the toilet?', '¿Dónde está el baño?', 'está for where something is'],
     ['How much is it?', '¿Cuánto sale?', 'Argentines ask what it "comes out at"'],
     ["I'm just looking, thanks", 'Estoy mirando, gracias', 'What to say to shop staff'],
@@ -91,4 +96,4 @@ const RAW: [string, string, [string, string, string][]][] = [
   ]],
 ]
 
-export const PROMPTS: Prompt[] = RAW.flatMap(([key, topic, list]) => list.map(([en, es, tip], i) => ({ id: `${key}${i + 1}`, topic, en, es, tip })))
+export const PROMPTS: Prompt[] = RAW.flatMap(([topic, list]) => list.map(([en, es, tip], i) => ({ id: `${topic}${i + 1}`, topic, en, es, tip })))

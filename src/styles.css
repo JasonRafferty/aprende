@@ -96,12 +96,6 @@ nav.tabs button.act::before{content:"";position:absolute;top:0;left:25%;right:25
 nav.tabs button:active{background:var(--soft)}
 /* practice */
 .q{font-size:var(--t4);font-weight:800;line-height:1.2;margin:var(--s3) 0 var(--s4)}
-.opts{display:grid;gap:var(--s3)}
-.opts button{text-align:left;min-height:56px;border-radius:var(--r1);border:1px solid var(--line);background:var(--soft);padding:var(--s3) var(--s4);font-weight:600;transition:background .12s}
-.opts button:not(:disabled):active{background:var(--press);transform:scale(.98)}
-.opts .ok{background:var(--ok);color:#fff;border-color:var(--ok)}
-.opts .bad{background:var(--bad);color:#fff;border-color:var(--bad)}
-.opts button:disabled{cursor:default}
 .bar{height:8px;background:var(--soft);border-radius:999px;overflow:hidden;margin:var(--s2) 0 var(--s4)}
 .bar i{display:block;height:100%;background:var(--gold)}
 /* toast + dialog */
@@ -147,7 +141,7 @@ header.top .streak svg{width:16px;height:16px}
 .gear{border:0;background:none;color:#fff;width:44px;height:44px;display:grid;place-items:center;border-radius:var(--r1)}
 .gear svg{width:24px;height:24px}
 .gear:active{background:rgba(255,255,255,.15)}
-nav.tabs div{grid-template-columns:repeat(3,minmax(0,1fr))}
+nav.tabs div{grid-template-columns:repeat(4,minmax(0,1fr))}
 .bar-row{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s4);min-height:44px}
 .bar-row h2{margin:0;flex:1}
 .bar-row input{flex:1}
@@ -163,7 +157,42 @@ nav.tabs div{grid-template-columns:repeat(3,minmax(0,1fr))}
 .card.open{background:var(--bg);border-color:var(--pri)}
 h3.group{font-size:var(--t1);color:var(--mute);font-weight:600;margin:var(--s5) 0 var(--s2)}
 section:first-of-type h3.group{margin-top:0}
-/* home: say it in Spanish */
+/* home */
+.hub{display:grid;gap:var(--s3)}
+.hub .group{margin:var(--s3) 0 0}
+.start,.resume{display:flex;align-items:center;gap:var(--s4);width:100%;border:0;border-radius:var(--r2);padding:var(--s4);text-align:left;color:#fff;background:var(--pri);transition:transform .1s}
+.start{min-height:128px}
+.start:active,.resume:active,.topic:active{transform:scale(.98)}
+.start b,.start small,.resume b,.resume small{display:block}
+.start b{font-size:var(--t4);font-weight:800;line-height:1.2}
+.start small,.resume small{font-size:var(--t1)}
+.start .ico{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:999px;background:#fff;color:var(--sky)}
+.start .ico svg{width:28px;height:28px}
+.resume{background:var(--gold);color:#10202e}
+.resume svg{width:24px;height:24px;flex:none}
+.cat:disabled{opacity:.55;cursor:default;transform:none}
+.topic-list{display:grid;gap:var(--s2)}
+.topic{display:grid;gap:var(--s2);width:100%;text-align:left;border:1px solid var(--line);border-radius:var(--r1);background:var(--soft);padding:var(--s3) var(--s4)}
+.topic>span:first-child,.by-topic>div>span:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2)}
+.topic small,.by-topic small{color:var(--mute);font-size:var(--t1)}
+.track{display:block;height:6px;border-radius:999px;background:var(--press);overflow:hidden}
+.track i{display:block;height:100%;border-radius:inherit;background:var(--pri)}
+/* stats */
+.stats .group{margin:var(--s5) 0 var(--s2)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2);margin-bottom:var(--s3)}
+.kpis .tile{text-align:center;padding:var(--s3) var(--s2)}
+.kpis b{display:block;font-size:var(--t4);font-weight:800;line-height:1.2}
+.stats .tile small{color:var(--mute);font-size:var(--t1)}
+.stats .cats .tile{display:flex;flex-direction:column;justify-content:center}
+.bars{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end}
+.bars div{display:grid;justify-items:center}
+.bars i{width:100%;min-height:2px;border-radius:4px 4px 0 0;background:var(--pri)}
+.stats .bars small{font-size:12px}
+.by-topic{display:grid;gap:var(--s4)}
+.by-topic>div{display:grid;gap:var(--s2)}
+/* learn: say it in Spanish */
+.votes{display:flex;gap:var(--s2);flex-wrap:wrap}
+.votes .btn{border-radius:999px;font-size:var(--t1);padding:var(--s1) var(--s3)}
 .learn{display:grid;gap:var(--s4)}
 .learn-top{display:flex;justify-content:space-between;font-size:var(--t1);font-weight:600;color:var(--mute)}
 .learn .bar{margin:calc(-1 * var(--s2)) 0 0}

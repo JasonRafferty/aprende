@@ -7,8 +7,8 @@ A phone-first phrasebook PWA for learning **Argentinian (Rioplatense) Spanish**:
 - **How do Argentines say…?** ChatGPT gives the natural porteño way to say anything, not a literal translation
 - **Check with ChatGPT** for phrases you add by hand; **Explain more** on any phrase (saved after the first time)
 - **Audio** in an Argentine, Spain, Mexican or neutral accent with the phone's voices, normal or slow
-- **Home:** asks how you'd say everyday things in Spanish; say it out loud and ChatGPT rates it out of 10, then play the answer back
-- **Practise:** Spanish → English, English → Spanish, or say it out loud; rounds resume after closing the app; daily streak
+- **Learn:** asks how you'd say everyday things in Spanish; say it out loud, ChatGPT rates it out of 10, then play the answer back. Mark questions relevant or not, save them to your book, make 10 more on any subject, and review what's due
+- **Stats:** average score, streaks, mastered, strongest and weakest topics, last 14 days, most missed
 - Your book lives on the server and on the phone: works offline, syncs when back online; JSON backup in Settings
 - Touch: swipe between tabs, edge-swipe back, hold a phrase for options, swipe left for the next question
 

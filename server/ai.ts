@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
-import type { Prompt } from '../shared/prompts.ts'
-import type { Cat, Check, Explanation, Lookup, Phrase, Rating } from '../shared/types.ts'
+import { TOPICS } from '../shared/prompts.ts'
+import type { Cat, Check, Explanation, Lookup, Phrase, Prompt, Rating } from '../shared/types.ts'
 import { ask as codexAsk } from './codex.ts'
 
 /** AI runs through the Codex CLI signed in with your ChatGPT account (`codex login`). AI_DISABLED=1 turns it off. */
@@ -83,6 +83,27 @@ such as how the voseo form works, "examples": 3 short everyday example sentences
     origin: s(r.origin),
     examples: ex.slice(0, 4).map((x: any) => ({ es: s(x?.es), en: s(x?.en) })).filter((x) => x.es),
   }
+}
+
+/** Writes ten new things to say, steered by what the learner marked relevant or not. */
+export async function generate(o: { about: string; avoid: string[]; relevant: string[]; notRelevant: string[]; weak: string[] }): Promise<Prompt[]> {
+  const r = await ask<{ phrases?: any[] }>(
+    `Write 10 new everyday things for the learner to practise saying out loud: short, useful sentences (2-9 words) people really
+say in daily life. Return {"phrases": [{"topic": the closest id from "topics", "en": natural British English,
+"es": the most natural Argentine way to say it, "tip": one short tip in English (under 12 words) on the grammar,
+the vocabulary or how to say it}]}.
+${o.about ? 'All 10 must be about "about".' : 'Mix the topics.'} Do not repeat or lightly reword anything in "avoid".
+Lean towards the kind of thing in "relevant", stay away from the kind of thing in "notRelevant", and reuse some of the
+grammar or words from "weak" (ones they found hard) in new sentences.`,
+    { ...o, topics: TOPICS.map(({ id, name }) => ({ id, name })) },
+  )
+  const used = new Set(o.avoid.map((x) => x.toLowerCase()))
+  const stamp = Date.now().toString(36)
+  const made = (Array.isArray(r.phrases) ? r.phrases : [])
+    .map((x, i) => ({ id: `g${stamp}-${i}`, topic: TOPICS.some((t) => t.id === x?.topic) ? s(x.topic) : 'chat', en: s(x?.en), es: s(x?.es), tip: s(x?.tip) }))
+    .filter((p) => p.en && p.es && !used.has(p.en.toLowerCase()))
+  if (!made.length) throw new Error('ChatGPT gave no new phrases back')
+  return made.slice(0, 10)
 }
 
 /** Rates what the learner said out loud (or typed) for a Home screen prompt. */

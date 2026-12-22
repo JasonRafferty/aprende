@@ -1,48 +1,38 @@
 import { useSyncExternalStore } from 'react'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
-import { PROMPTS, type Prompt } from '../shared/prompts.ts'
-import type { Cat, Explanation, Op, Phrase, Rating, ServerState } from '../shared/types.ts'
+import { dueQuestions, pickQuestions } from '../shared/learn.ts'
+import { BOOK_TOPIC, PROMPTS, TOPICS } from '../shared/prompts.ts'
+import type { Cat, Explanation, Op, Phrase, Prompt, Rating, ServerState } from '../shared/types.ts'
 
 export type Theme = 'auto' | 'light' | 'dark'
 export type Accent = 'es-AR' | 'es-ES' | 'es-MX' | 'es-US'
 export interface Settings { theme: Theme; accent: Accent; rate: number }
 
-export type QuizMode = 'es' | 'en' | 'say'
-/** A practice round in progress, saved on the phone so it can be resumed after closing the app. */
-export interface Quiz {
-  mode: QuizMode
-  ids: string[]
-  i: number
-  score: number
-  /** option ids for the current question (multiple choice) */
-  opts: string[]
-  picked: number | null
-  shown: boolean
-}
-
-/** The set of questions on Home, saved on the phone so it can be resumed. */
-export interface Learn {
+/** What a set is drawn from: a bit of everything, ones due again, My Book, new ones, or one topic. */
+export type Source = 'mix' | 'due' | 'book' | 'new' | `topic:${string}`
+/** The set of questions in progress, saved on the phone so it can be resumed. */
+export interface Round {
+  src: Source
   ids: string[]
   i: number
   scores: number[]
   /** the current question's rating, once answered */
   result: Rating | null
+  /** first score for the current question; later tries don't change your stats */
+  first: number | null
 }
 
 interface State extends ServerState {
-  learn: Learn
-  /** latest score for each question, so weak ones come back sooner */
-  scores: Record<string, number>
+  round: Round | null
   settings: Settings
   pending: Op[]
   online: boolean
   aiReady: boolean
   synced: boolean
-  quiz: Quiz | null
   explanations: Record<string, Explanation>
 }
 
-const K = { server: 'ap.server', settings: 'ap.settings', pending: 'ap.pending', quiz: 'ap.quiz', explain: 'ap.explain', learn: 'ap.learn', scores: 'ap.scores' }
+const K = { server: 'ap.server', settings: 'ap.settings', pending: 'ap.pending', explain: 'ap.explain', round: 'ap.round' }
 const load = <T,>(k: string, d: T): T => {
   try {
     const v = localStorage.getItem(k)
@@ -55,17 +45,7 @@ const store = (k: string, v: unknown) => {
   try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* storage full or blocked */ }
 }
 
-const ROUND = 10
-/** Ten questions: new and low-scoring ones first, with some chance mixed in. Avoids the set just done. */
-function newRound(scores: Record<string, number>, last: string[] = []): Learn {
-  const rank = (p: Prompt) => (p.id in scores ? 10 - scores[p.id] : 6) + Math.random() * 4 - (last.includes(p.id) ? 6 : 0)
-  const ids = PROMPTS.map((p) => [rank(p), p.id] as const).sort((a, b) => b[0] - a[0]).slice(0, ROUND).map((x) => x[1])
-  return { ids, i: 0, scores: [], result: null }
-}
-const savedScores = load<Record<string, number>>(K.scores, {})
-const savedLearn = load<Learn | null>(K.learn, null)
-
-const server = load<ServerState>(K.server, { book: [], mine: [], cats: [], days: [] })
+const server: ServerState = { book: [], mine: [], cats: [], days: [], attempts: [], votes: {}, prompts: [], ...load<Partial<ServerState>>(K.server, {}) }
 let state: State = {
   ...server,
   settings: { theme: 'auto', accent: 'es-AR', rate: 1, ...load<Partial<Settings>>(K.settings, {}) },
@@ -73,22 +53,20 @@ let state: State = {
   online: navigator.onLine,
   aiReady: false,
   synced: false,
-  quiz: load<Quiz | null>(K.quiz, null),
-  scores: savedScores,
-  learn: savedLearn?.ids.every((id) => PROMPTS.some((p) => p.id === id)) ? savedLearn : newRound(savedScores),
+  round: load<Round | null>(K.round, null),
   explanations: load<Record<string, Explanation>>(K.explain, {}),
 }
 
 const listeners = new Set<() => void>()
 function set(patch: Partial<State>) {
   state = { ...state, ...patch }
-  if ('book' in patch || 'mine' in patch || 'cats' in patch || 'days' in patch)
-    store(K.server, { book: state.book, mine: state.mine, cats: state.cats, days: state.days })
+  if (['book', 'mine', 'cats', 'days', 'attempts', 'votes', 'prompts'].some((k) => k in patch)) {
+    const { book, mine, cats, days, attempts, votes, prompts } = state
+    store(K.server, { book, mine, cats, days, attempts, votes, prompts })
+  }
   if ('settings' in patch) store(K.settings, state.settings)
   if ('pending' in patch) store(K.pending, state.pending)
-  if ('quiz' in patch) store(K.quiz, state.quiz)
-  if ('learn' in patch) store(K.learn, state.learn)
-  if ('scores' in patch) store(K.scores, state.scores)
+  if ('round' in patch) store(K.round, state.round)
   if ('explanations' in patch) store(K.explain, state.explanations)
   listeners.forEach((l) => l())
 }
@@ -147,7 +125,7 @@ export function sync(): Promise<void> {
 
 /** Apply ops to a server snapshot (used for optimistic updates and to re-apply unsent ones). */
 function replay(base: ServerState, ops: Op[]): ServerState {
-  let { book, mine, cats, days } = base
+  let { book, mine, cats, days, attempts, votes } = base
   for (const o of ops) {
     if (o.t === 'add' && !book.includes(o.id)) book = [...book, o.id]
     if (o.t === 'remove') book = book.filter((x) => x !== o.id)
@@ -161,9 +139,11 @@ function replay(base: ServerState, ops: Op[]): ServerState {
     }
     if (o.t === 'cat') cats = [...cats.filter((c) => c.id !== o.cat.id), o.cat]
     if (o.t === 'day' && !days.includes(o.day)) days = [...days, o.day]
+    if (o.t === 'attempt' && !attempts.some((a) => a.id === o.id && a.ts === o.ts)) attempts = [...attempts, { id: o.id, score: o.score, ts: o.ts }]
+    if (o.t === 'vote') votes = { ...votes, [o.id]: o.v }
     if (o.t === 'restore') ({ book, mine, cats } = { book: o.book, mine: o.mine, cats: o.cats })
   }
-  return { book, mine, cats, days }
+  return { book, mine, cats, days, attempts, votes, prompts: base.prompts }
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -201,26 +181,107 @@ export const restoreBackup = (b: { book: string[]; mine: Phrase[]; cats: Cat[] }
 export const backupText = () => JSON.stringify({ app: 'aprende', v: 1, book: state.book, mine: state.mine, cats: state.cats })
 
 export const setSettings = (p: Partial<Settings>) => set({ settings: { ...state.settings, ...p } })
-export const setQuiz = (quiz: Quiz | null) => set({ quiz })
 
-// ---------- Home questions ----------
+// ---------- Learn ----------
+/** A question saved to My Book keeps its id behind "u-", so it is never asked twice under two ids. */
+export const savedId = (id: string) => (byId(id) ? id : `u-${id}`)
+const fromPhrase = (p: Phrase): Prompt => ({ id: p.id, topic: BOOK_TOPIC, en: p.en, es: p.es, tip: p.pr ?? '' })
+const base = (s = state) => [...PROMPTS, ...s.prompts]
+export function promptById(id: string, s = state): Prompt | undefined {
+  const p = base(s).find((x) => x.id === id)
+  if (p) return p
+  const b = byId(id, s)
+  return b && fromPhrase(b)
+}
+/** Your book as questions. */
+const bookPrompts = (s = state) => s.book.map((id) => promptById(id.replace(/^u-/, ''), s) ?? promptById(id, s)).filter((p): p is Prompt => !!p)
+/** Every question that can be asked, including your book. */
+export function allPrompts(s = state): Prompt[] {
+  return [...new Map([...bookPrompts(s), ...base(s)].map((p) => [p.id, p])).values()]
+}
+export function pool(src: Source, s = state): Prompt[] {
+  const list = src === 'book' ? bookPrompts(s) : src.startsWith('topic:') ? base(s).filter((p) => p.topic === src.slice(6)) : allPrompts(s)
+  const ok = list.filter((p) => s.votes[p.id] !== -1)
+  return src === 'due' ? dueQuestions(ok, s.attempts) : ok
+}
+
+const ROUND = 10
+const pick = (from: Prompt[], n: number, skip: string[]) =>
+  pickQuestions(from.filter((p) => !skip.includes(p.id)), state.attempts, state.votes, (id) => promptById(id)?.topic, n).map((p) => p.id)
+
+/** Start a set. A mixed one has up to 3 due again and 3 from your book; the rest are new or weak ones. */
+export function startRound(src: Source) {
+  let ids: string[]
+  if (src === 'mix') {
+    ids = pool('due').slice(0, 3).map((p) => p.id)
+    ids = [...ids, ...pick(pool('book'), 3, ids)]
+    ids = [...ids, ...pick(base().filter((p) => state.votes[p.id] !== -1), ROUND - ids.length, ids)]
+    ids = ids.map((id) => [Math.random(), id] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1])
+  } else if (src === 'due') ids = pool('due').slice(0, ROUND).map((p) => p.id)
+  else ids = pick(pool(src), ROUND, [])
+  begin(src, ids)
+}
+const begin = (src: Source, ids: string[]) => set({ round: ids.length ? { src, ids, i: 0, scores: [], result: null, first: null } : null })
+export const roundOpen = (s = state) => (s.round && s.round.i < s.round.ids.length ? s.round : null)
+
 /** Save the rating, unless you've already moved on from that question. */
 export function answerPrompt(id: string, result: Rating) {
-  const l = state.learn
-  if (l.ids[l.i] !== id || l.result) return
-  set({ learn: { ...l, result }, scores: { ...state.scores, [id]: result.score } })
-  markDay()
+  const r = state.round
+  if (!r || r.ids[r.i] !== id || r.result) return
+  if (r.first == null) {
+    push({ t: 'attempt', id, score: result.score, ts: ts() })
+    markDay()
+  }
+  set({ round: { ...r, result, first: r.first ?? result.score } })
 }
-export const retryPrompt = () => set({ learn: { ...state.learn, result: null } })
+export const retryPrompt = () => state.round && set({ round: { ...state.round, result: null } })
 export function nextPrompt() {
-  const l = state.learn
-  if (l.result) set({ learn: { ...l, i: l.i + 1, scores: [...l.scores, l.result.score], result: null } })
+  const r = state.round
+  if (r?.first != null) set({ round: { ...r, i: r.i + 1, scores: [...r.scores, r.first], result: null, first: null } })
 }
-export const startRound = () => set({ learn: newRound(state.scores, state.learn.ids) })
+
+/** Relevant: asked more, and more like it. Tap again to clear. */
+export const toggleRelevant = (id: string) => push({ t: 'vote', id, v: state.votes[id] === 1 ? 0 : 1, ts: ts() })
+/** Not relevant: never asked again. Swaps in another question, or moves on if already answered. Returns an undo. */
+export function notRelevant(id: string) {
+  const before = state.round, old = state.votes[id] ?? 0
+  push({ t: 'vote', id, v: -1, ts: ts() })
+  const r = state.round
+  if (r && r.ids[r.i] === id) {
+    if (r.first != null) nextPrompt()
+    else {
+      const swap = r.src === 'due' || r.src === 'new' ? [] : pick(pool(r.src), 1, r.ids)
+      const ids = [...r.ids.slice(0, r.i), ...swap, ...r.ids.slice(r.i + 1)]
+      set({ round: ids.length ? { ...r, ids } : null })
+    }
+  }
+  return () => {
+    push({ t: 'vote', id, v: old, ts: ts() })
+    set({ round: before })
+  }
+}
+
+/** Save a Learn question to My Book, or take it out again. */
+export function savePrompt(p: Prompt) {
+  if (byId(p.id)) return addBook(p.id)
+  const cat = TOPICS.find((t) => t.id === p.topic)?.cat ?? 'saludos'
+  push({ t: 'mine', phrase: { id: savedId(p.id), cat, es: p.es, en: p.en, pr: p.tip }, ts: ts() })
+}
+export const unsavePrompt = (p: Prompt) => (p.id === savedId(p.id) ? removeBook(p.id) : deleteMine(savedId(p.id)))
 
 // ---------- AI ----------
-export const rateAnswer = (id: string, heard: string[], typed: boolean) =>
-  api<Rating>('/rate', { method: 'POST', body: JSON.stringify({ id, heard, typed }) })
+/** Ten new questions from ChatGPT, started straight away as a set. */
+export async function generatePrompts(about: string) {
+  await sync() // send your latest answers and votes first, they steer what gets written
+  const { prompts } = await api<{ prompts: Prompt[] }>('/generate', { method: 'POST', body: JSON.stringify({ about }) })
+  const have = new Set(state.prompts.map((p) => p.id))
+  set({ prompts: [...state.prompts, ...prompts.filter((p) => !have.has(p.id))] })
+  begin('new', prompts.map((p) => p.id))
+}
+export async function rateAnswer(id: string, heard: string[], typed: boolean) {
+  if (state.pending.length) await sync() // your own phrases must reach the server first
+  return api<Rating>('/rate', { method: 'POST', body: JSON.stringify({ id, heard, typed }) })
+}
 export const lookup = (text: string) => api<Phrase>('/lookup', { method: 'POST', body: JSON.stringify({ text, cats: state.cats }) })
 export const checkPhrase = (es: string, en: string) =>
   api<{ natural: boolean; es: string; comment: string }>('/check', { method: 'POST', body: JSON.stringify({ es, en }) })

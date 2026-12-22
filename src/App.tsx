@@ -2,18 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { trapBack } from './back.ts'
 import { Home } from './Home.tsx'
 import { Icon, Sun, type IconName } from './icons.tsx'
+import { Learn } from './Learn.tsx'
 import { Library } from './Library.tsx'
 import { MyBook } from './MyBook.tsx'
 import { add, phraseSheet, remove } from './phrase.tsx'
-import { Practice, nextQuestion } from './Practice.tsx'
 import { Settings } from './Settings.tsx'
+import { Stats } from './Stats.tsx'
 import { getState, inBook, nextPrompt, streak, useStore } from './store.ts'
 import { Sheet, Toast, closeSheet, sheetOpen } from './ui.tsx'
 
-const TABS: [string, string, IconName][] = [['home', 'Home', 'home'], ['library', 'Library', 'library'], ['mybook', 'My Book', 'book']]
+const TABS: [string, string, IconName][] = [['home', 'Home', 'home'], ['library', 'Library', 'library'], ['mybook', 'My Book', 'book'], ['stats', 'Stats', 'chart']]
 const ORDER = TABS.map((t) => t[0])
 /** Screens opened from a button, with a back arrow (not in the tab bar). */
-const PAGES = ['practice', 'settings']
+const PAGES = ['learn', 'settings']
 const ALL = [...ORDER, ...PAGES]
 const rubber = (x: number, lim: number) => Math.sign(x) * lim * (1 - 1 / ((Math.abs(x) / lim) * 0.55 + 1))
 
@@ -149,9 +150,8 @@ export function App() {
       view.style.transition = ''
       view.style.transform = ''
       if (G.edge && dx > 0) return backRef.current()
-      const tab = nav.current.tab, q = getState().quiz
-      if (tab === 'practice' && q && q.i < q.ids.length && dx < 0 && q.picked != null) return nextQuestion()
-      if (tab === 'home' && dx < 0 && getState().learn.result) { settle(view); return nextPrompt() }
+      const tab = nav.current.tab
+      if (tab === 'learn' && dx < 0 && getState().round?.result) { settle(view); return nextPrompt() }
       if (PAGES.includes(tab)) return settle(view)
       const j = ORDER.indexOf(tab) + (dx < 0 ? 1 : -1)
       if (j < 0 || j >= ORDER.length) return settle(view)
@@ -213,13 +213,14 @@ export function App() {
           {page && (
             <div className="bar-row">
               <button className="btn ghost back" aria-label="Back" onClick={back}><Icon n="back" /></button>
-              <h2>{tab === 'practice' ? 'Practise' : 'Settings'}</h2>
+              <h2>{tab === 'learn' ? 'Learn' : 'Settings'}</h2>
             </div>
           )}
-          {tab === 'home' && <Home />}
+          {tab === 'home' && <Home go={go} />}
           {tab === 'library' && <Library query={query} setQuery={setQuery} cat={cat} setCat={setCat} searching={searching} setSearching={setSearching} go={go} />}
           {tab === 'mybook' && <MyBook go={go} />}
-          {tab === 'practice' && <Practice go={go} />}
+          {tab === 'stats' && <Stats go={go} />}
+          {tab === 'learn' && <Learn home={() => go('home', true)} />}
           {tab === 'settings' && <Settings />}
         </main>
       </div>

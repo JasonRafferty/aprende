@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import type { Phrase } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
 import { Meta, PhraseCard, say } from './phrase.tsx'
-import { allCats, bookPhrases, checkPhrase, lookup, saveMine, useStore } from './store.ts'
+import { allCats, bookPhrases, checkPhrase, lookup, pool, saveMine, startRound, useStore } from './store.ts'
 import { buzz, closeSheet, openSheet, toast } from './ui.tsx'
 
 type Draft = Omit<Phrase, 'id'>
@@ -17,7 +17,7 @@ export function MyBook({ go }: { go: (t: string) => void }) {
     <>
       <div className="bar-row">
         <h2>My Book</h2>
-        {list.length >= 2 && <button className="btn ghost" onClick={() => go('practice')}>Practise</button>}
+        {pool('book', s).length > 0 && <button className="btn ghost" onClick={() => { startRound('book'); go('learn') }}>Practise</button>}
       </div>
       {groups.length ? groups.map(([name, ps]) => (
         <section key={name}><h3 className="group">{name}</h3>{ps.map((p) => <PhraseCard key={p.id} p={p} />)}</section>

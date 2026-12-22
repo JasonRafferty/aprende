@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { Cat, Explanation, Op, Phrase, ServerState } from '../shared/types.ts'
+import type { Cat, Explanation, Op, Phrase, Prompt, ServerState } from '../shared/types.ts'
 
 const path = process.env.DB_PATH ?? './data/aprende.db'
 mkdirSync(dirname(path), { recursive: true })
@@ -13,6 +13,9 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS cats (id TEXT PRIMARY KEY, name TEXT NOT NULL, created INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY);
   CREATE TABLE IF NOT EXISTS explanations (phrase_id TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS attempts (question_id TEXT NOT NULL, ts INTEGER NOT NULL, score INTEGER NOT NULL, PRIMARY KEY (question_id, ts));
+  CREATE TABLE IF NOT EXISTS votes (question_id TEXT PRIMARY KEY, v INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS prompts (id TEXT PRIMARY KEY, json TEXT NOT NULL, created INTEGER NOT NULL);
 `)
 
 export function state(): ServerState {
@@ -21,6 +24,9 @@ export function state(): ServerState {
     mine: db.prepare('SELECT json FROM mine ORDER BY created').all().map((r) => JSON.parse(String(r.json)) as Phrase),
     cats: db.prepare('SELECT id, name FROM cats ORDER BY created').all().map((r) => ({ id: String(r.id), name: String(r.name) })),
     days: db.prepare('SELECT day FROM days ORDER BY day').all().map((r) => String(r.day)),
+    attempts: db.prepare('SELECT question_id, ts, score FROM attempts ORDER BY ts').all().map((r) => ({ id: String(r.question_id), ts: Number(r.ts), score: Number(r.score) })),
+    votes: Object.fromEntries(db.prepare('SELECT question_id, v FROM votes').all().map((r) => [String(r.question_id), Number(r.v)])),
+    prompts: db.prepare('SELECT json FROM prompts ORDER BY created').all().map((r) => JSON.parse(String(r.json)) as Prompt),
   }
 }
 
@@ -44,6 +50,11 @@ export function apply(ops: Op[]) {
           break
         case 'cat': saveCat(o.cat, o.ts); break
         case 'day': db.prepare('INSERT OR IGNORE INTO days (day) VALUES (?)').run(o.day); break
+        case 'attempt': db.prepare('INSERT OR IGNORE INTO attempts (question_id, ts, score) VALUES (?, ?, ?)').run(o.id, o.ts, o.score); break
+        case 'vote':
+          if (o.v) db.prepare('INSERT OR REPLACE INTO votes (question_id, v) VALUES (?, ?)').run(o.id, o.v)
+          else db.prepare('DELETE FROM votes WHERE question_id = ?').run(o.id)
+          break
         case 'restore':
           db.exec('DELETE FROM book; DELETE FROM mine; DELETE FROM cats;')
           o.cats.forEach((c, i) => saveCat(c, o.ts + i))
@@ -57,6 +68,11 @@ export function apply(ops: Op[]) {
     db.exec('ROLLBACK')
     throw e
   }
+}
+
+export function savePrompts(ps: Prompt[]) {
+  const now = Date.now()
+  ps.forEach((p, i) => db.prepare('INSERT OR IGNORE INTO prompts (id, json, created) VALUES (?, ?, ?)').run(p.id, JSON.stringify(p), now + i))
 }
 
 export function getExplanation(id: string): Explanation | undefined {

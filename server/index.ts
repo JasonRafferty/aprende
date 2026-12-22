@@ -3,8 +3,9 @@ import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
+import { level } from '../shared/learn.ts'
 import { PROMPTS } from '../shared/prompts.ts'
-import type { Cat, Op, Phrase } from '../shared/types.ts'
+import type { Cat, Op, Phrase, Prompt } from '../shared/types.ts'
 import * as db from './db.ts'
 import * as ai from './ai.ts'
 import { warm } from './codex.ts'
@@ -20,6 +21,14 @@ const needAI = () => {
   if (!ai.aiEnabled()) throw new Error('AI is turned off on the server (AI_DISABLED=1)')
 }
 const findPhrase = (id: string): Phrase | undefined => LIBRARY.find((p) => p.id === id) ?? db.state().mine.find((p) => p.id === id)
+
+/** A Learn question: built in, written by ChatGPT, or a phrase from My Book. */
+const findPrompt = (id: string): Prompt | undefined => {
+  const p = PROMPTS.find((x) => x.id === id) ?? db.state().prompts.find((x) => x.id === id)
+  if (p) return p
+  const b = findPhrase(id)
+  return b && { id, topic: 'book', en: b.en, es: b.es, tip: b.pr ?? '' }
+}
 
 app.get('/api/health', async (c) => c.json({ ok: true, ai: await ai.aiReady() }))
 
@@ -48,11 +57,23 @@ app.post('/api/check', async (c) => {
 app.post('/api/rate', async (c) => {
   needAI()
   const { id, heard, typed } = await c.req.json<{ id: string; heard: string[]; typed?: boolean }>()
-  const p = PROMPTS.find((x) => x.id === id)
+  const p = findPrompt(id)
   if (!p) return c.json({ error: 'Unknown question' }, 404)
   const said = (Array.isArray(heard) ? heard : []).map((x) => String(x).trim().slice(0, 300)).filter(Boolean).slice(0, 3)
   if (!said.length) return c.json({ error: 'Nothing was heard' }, 400)
   return c.json(await ai.rate(p, said, Boolean(typed)))
+})
+
+app.post('/api/generate', async (c) => {
+  needAI()
+  const { about } = await c.req.json<{ about?: string }>()
+  const st = db.state()
+  const all = [...PROMPTS, ...st.prompts]
+  const voted = (v: number) => Object.keys(st.votes).filter((id) => st.votes[id] === v).slice(-30).map((id) => findPrompt(id)?.en).filter((x): x is string => !!x)
+  const weak = [...new Set(st.attempts.filter((a) => level(a.score) === 0).slice(-20).map((a) => a.id))].map((id) => findPrompt(id)?.en).filter((x): x is string => !!x)
+  const made = await ai.generate({ about: (about ?? '').trim().slice(0, 100), avoid: all.map((p) => p.en).slice(-250), relevant: voted(1), notRelevant: voted(-1), weak })
+  db.savePrompts(made)
+  return c.json({ prompts: made })
 })
 
 app.get('/api/explain/:id', (c) => {
