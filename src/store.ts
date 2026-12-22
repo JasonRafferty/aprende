@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
 import { dueQuestions, pickQuestions } from '../shared/learn.ts'
-import { sameAnswer } from '../shared/match.ts'
+import { HINTS } from '../shared/hints.ts'
+import { hintKey, sameAnswer } from '../shared/match.ts'
 import { TALKS } from '../shared/talks.ts'
 import { WORDS } from '../shared/words.ts'
 import { BOOK_TOPIC, PROMPTS, TOPICS } from '../shared/prompts.ts'
-import type { Backup, Cat, Explanation, Op, Phrase, Prompt, Line, Rating, ServerState, TalkRating, Word } from '../shared/types.ts'
+import type { Backup, Cat, Explanation, Hint, Op, Phrase, Prompt, Line, Rating, ServerState, TalkRating, Word } from '../shared/types.ts'
 
 export type Theme = 'auto' | 'light' | 'dark'
 export type Accent = 'es-AR' | 'es-ES' | 'es-MX' | 'es-US'
@@ -44,7 +45,7 @@ interface State extends ServerState {
   explanations: Record<string, Explanation>
 }
 
-const K = { server: 'ap.server', settings: 'ap.settings', pending: 'ap.pending', explain: 'ap.explain', round: 'ap.round', talk: 'ap.talk', words: 'ap.words' }
+const K = { server: 'ap.server', settings: 'ap.settings', pending: 'ap.pending', explain: 'ap.explain', round: 'ap.round', talk: 'ap.talk', words: 'ap.words', hints: 'ap.hints' }
 const load = <T,>(k: string, d: T): T => {
   try {
     const v = localStorage.getItem(k)
@@ -403,6 +404,17 @@ export function wordMeanings(es: string, en = ''): Promise<Word[]> {
     asking.set(es, p)
   }
   return p
+}
+const hints = load<Record<string, Hint[]>>(K.hints, {})
+export const knownHints = (en: string, es: string): Hint[] | null => HINTS[hintKey(en, es)] ?? hints[hintKey(en, es)] ?? null
+/** The Spanish for each English word of a question. Built-in questions ship with theirs; others are asked for once. */
+export async function wordHints(en: string, es: string): Promise<Hint[]> {
+  const known = knownHints(en, es)
+  if (known) return known
+  const r = await api<{ hints: Hint[] }>('/hints', { method: 'POST', body: JSON.stringify({ en, es }) })
+  hints[hintKey(en, es)] = r.hints
+  store(K.hints, hints)
+  return r.hints
 }
 export async function rateAnswer(id: string, heard: string[], typed: boolean) {
   // the server only needs to catch up first if this is a phrase of yours it hasn't got yet

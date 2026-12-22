@@ -11,3 +11,8 @@ const plain = (t: string, spoken: boolean) =>
 
 /** Did they say exactly the answer? Ignores capitals, punctuation, accents and the speaker's gender. */
 export const sameAnswer = (said: string, answer: string, spoken: boolean) => plain(said, spoken) !== '' && plain(said, spoken) === plain(answer, spoken)
+
+/** Words of an English sentence; "don't" and "I'm" are one word each. */
+export const ENGLISH_WORD = /(\p{L}+(?:['’]\p{L}+)*)/u
+export const englishWords = (en: string) => en.split(ENGLISH_WORD).filter((_, i) => i % 2)
+export const hintKey = (en: string, es: string) => `${en}|${es}`

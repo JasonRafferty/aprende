@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { Cat, Explanation, Op, Phrase, Prompt, ServerState, Word } from '../shared/types.ts'
+import type { Cat, Explanation, Hint, Op, Phrase, Prompt, ServerState, Word } from '../shared/types.ts'
 
 const path = process.env.DB_PATH ?? './data/aprende.db'
 mkdirSync(dirname(path), { recursive: true })
@@ -16,6 +16,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS attempts (question_id TEXT NOT NULL, ts INTEGER NOT NULL, score INTEGER NOT NULL, PRIMARY KEY (question_id, ts));
   CREATE TABLE IF NOT EXISTS votes (question_id TEXT PRIMARY KEY, v INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS words (es TEXT PRIMARY KEY, json TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS hints (k TEXT PRIMARY KEY, json TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS prompts (id TEXT PRIMARY KEY, json TEXT NOT NULL, created INTEGER NOT NULL);
 `)
 
@@ -101,6 +102,12 @@ export function getWords(es: string): Word[] | undefined {
   return r ? (JSON.parse(String(r.json)) as Word[]) : undefined
 }
 export const saveWords = (es: string, w: Word[]) => db.prepare('INSERT OR REPLACE INTO words (es, json) VALUES (?, ?)').run(es, JSON.stringify(w))
+
+export function getHints(k: string): Hint[] | undefined {
+  const r = db.prepare('SELECT json FROM hints WHERE k = ?').get(k)
+  return r ? (JSON.parse(String(r.json)) as Hint[]) : undefined
+}
+export const saveHints = (k: string, h: Hint[]) => db.prepare('INSERT OR REPLACE INTO hints (k, json) VALUES (?, ?)').run(k, JSON.stringify(h))
 
 export function savePrompts(ps: Prompt[]) {
   const now = Date.now()

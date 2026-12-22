@@ -56,6 +56,9 @@ export interface Word {
   note: string
 }
 
+/** An English word of a question and the Spanish for it there */
+export interface Hint { w: string; es: string; note: string }
+
 /** One answered question: score 0-10 */
 export interface Attempt {
   id: string

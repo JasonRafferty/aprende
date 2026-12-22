@@ -3,6 +3,7 @@ import { level } from '../shared/learn.ts'
 import { sameAnswer } from '../shared/match.ts'
 import { topicName } from '../shared/prompts.ts'
 import type { Prompt, Rating } from '../shared/types.ts'
+import { Hints } from './Hints.tsx'
 import { MakeMore } from './Home.tsx'
 import { Icon } from './icons.tsx'
 import { canListen, listen } from './listen.ts'
@@ -47,8 +48,8 @@ export function Learn({ home }: { home: () => void }) {
       <div className="bar"><i style={{ width: `${((r.i + (answered ? 1 : 0)) / r.ids.length) * 100}%` }} /></div>
       <div className="tile" key={p.id}>
         <span className="chip">{topicName(p.topic)}</span>
-        <p className="ask">How would you say…</p>
-        <div className="q">{p.en}</div>
+        <p className="ask">How would you say… <span>· stuck? tap a word</span></p>
+        <div className="q"><Hints en={p.en} es={p.es} /></div>
         <div className="votes">
           <button className={`btn ${liked ? 'on' : ''}`} aria-pressed={liked} onClick={() => { buzz(10); toggleRelevant(p.id) }}><Icon n="check" />Relevant</button>
           <button className="btn" onClick={() => { buzz(10); toast("Won't ask that again", notRelevant(p.id)) }}><Icon n="x" />Not relevant</button>

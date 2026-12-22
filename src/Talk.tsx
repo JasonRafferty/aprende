@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { level } from '../shared/learn.ts'
 import { sameAnswer } from '../shared/match.ts'
 import type { Line, TalkRating } from '../shared/types.ts'
+import { Hints } from './Hints.tsx'
 import { Icon } from './icons.tsx'
 import { Answer, Rate, SaidThis, VERDICT } from './Learn.tsx'
 import { canListen } from './listen.ts'
@@ -92,7 +93,7 @@ function Bubble({ line, aloud }: { line: Line; aloud: boolean }) {
   return (
     <div className="bubble now">
       <div className="es"><Words es={line.es} en={line.en} /></div>
-      {en && <div className="mute">{line.en}</div>}
+      {en ? <div className="mute"><Hints en={line.en} es={line.es} /></div> : <div className="mute">Tap a word to see what it means</div>}
       <div className="row">
         <button className="btn" onClick={() => say(line.es)}><Icon n="play" />Play</button>
         <button className="btn" onClick={() => say(line.es, true)}><Icon n="slow" />Slowly</button>

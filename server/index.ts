@@ -5,7 +5,8 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
 import { level } from '../shared/learn.ts'
 import { PROMPTS } from '../shared/prompts.ts'
-import type { Cat, Op, Phrase, Prompt, Word } from '../shared/types.ts'
+import { hintKey } from '../shared/match.ts'
+import type { Cat, Hint, Op, Phrase, Prompt, Word } from '../shared/types.ts'
 import * as db from './db.ts'
 import * as ai from './ai.ts'
 import { warm } from './codex.ts'
@@ -98,6 +99,27 @@ function wordsFor(es: string, en: string): Promise<Word[]> {
   return p
 }
 
+/** Hints for the English words of a question, saved and shared the same way. */
+const hinting = new Map<string, Promise<Hint[]>>()
+function hintsFor(en: string, es: string): Promise<Hint[]> {
+  const k = hintKey(en, es)
+  const saved = db.getHints(k)
+  if (saved) return Promise.resolve(saved)
+  let p = hinting.get(k)
+  if (!p) {
+    p = ai.hints(en, es).then((h) => { db.saveHints(k, h); return h }).finally(() => hinting.delete(k))
+    hinting.set(k, p)
+  }
+  return p
+}
+app.post('/api/hints', async (c) => {
+  const b = await c.req.json<{ en: string; es: string }>()
+  const en = String(b.en ?? '').trim().slice(0, 300), es = String(b.es ?? '').trim().slice(0, 300)
+  if (!en || !es) return c.json({ error: 'No phrase' }, 400)
+  if (!db.getHints(hintKey(en, es))) needAI()
+  return c.json({ hints: await hintsFor(en, es) })
+})
+
 app.post('/api/words', async (c) => {
   const { es, en } = await c.req.json<{ es: string; en?: string }>()
   const text = es?.trim().slice(0, 300)
@@ -110,10 +132,12 @@ app.post('/api/words', async (c) => {
 
 /** Look up the words of new phrases in the background, one at a time and never while an answer is being rated. */
 async function prepareWords(list: Prompt[]) {
-  for (const p of list) {
-    while (rating) await new Promise((r) => setTimeout(r, 250))
-    try { await wordsFor(p.es, p.en) } catch (e) { console.error('words', p.es, (e as Error).message) }
-  }
+  // hints first: they're wanted while the question is up, the Spanish words only after it
+  for (const look of [(p: Prompt) => hintsFor(p.en, p.es), (p: Prompt) => wordsFor(p.es, p.en)])
+    for (const p of list) {
+      while (rating) await new Promise((r) => setTimeout(r, 250))
+      try { await look(p) } catch (e) { console.error('words', p.es, (e as Error).message) }
+    }
 }
 
 app.post('/api/generate', async (c) => {

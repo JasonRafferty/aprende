@@ -16,7 +16,7 @@ A phone-first phrasebook PWA for learning **Argentinian (Rioplatense) Spanish**:
 AI runs through the **Codex CLI signed in with your ChatGPT account**: no API key needed.
 `prototype/` holds the original single-file prototype.
 
-After adding built-in phrases, run `npx tsx scripts/words.ts` to look up their word meanings.
+After adding built-in phrases, run `npx tsx scripts/words.ts` and `npx tsx scripts/hints.ts` to look up their word meanings and hints.
 
 ## Run locally
 

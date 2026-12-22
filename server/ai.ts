@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
+import { englishWords } from '../shared/match.ts'
 import { TOPICS } from '../shared/prompts.ts'
-import type { Cat, Check, Explanation, Lookup, Phrase, Prompt, Rating, TalkRating, Word } from '../shared/types.ts'
+import type { Cat, Check, Explanation, Hint, Lookup, Phrase, Prompt, Rating, TalkRating, Word } from '../shared/types.ts'
 import { ask as codexAsk } from './codex.ts'
 
 /** AI runs through the Codex CLI signed in with your ChatGPT account (`codex login`). AI_DISABLED=1 turns it off. */
@@ -97,6 +98,21 @@ whole expression and its meaning}}.`,
   )
   const list = (Array.isArray(r.words) ? r.words : []).map((x) => ({ w: s(x?.w), en: s(x?.en), note: s(x?.note) })).filter((x) => x.w && x.en)
   if (!list.length) throw new Error('ChatGPT gave no meanings back')
+  return list
+}
+
+/** The Spanish for each English word of a question, as a hint for one you don't know. */
+export async function hints(en: string, es: string): Promise<Hint[]> {
+  const r = await ask<{ words?: any[] }>(
+    `The learner must say the English sentence "en" in Argentine Spanish. They tap ONE English word they don't know, as a hint. Return
+{"words": one item for every item in "words", in order: {"w": the word exactly as given, "es": the Spanish for just that word (or the few
+words it belongs with) as used in "es", never the whole sentence unless it is one word, "note": under 12 words of help in English, or "".
+If the word has no Spanish of its own there, "es" is the Spanish expression it is part of and the note says so (e.g. for "to" in
+"need to": "tenemos que", note "need to = tener que")}}.`,
+    { en, es, words: englishWords(en) },
+  )
+  const list = (Array.isArray(r.words) ? r.words : []).map((x) => ({ w: s(x?.w), es: s(x?.es), note: s(x?.note) })).filter((x) => x.w && x.es)
+  if (!list.length) throw new Error('ChatGPT gave no hints back')
   return list
 }
 
