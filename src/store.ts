@@ -159,6 +159,7 @@ function replay(base: ServerState, ops: Op[]): ServerState {
     if (o.t === 'cat') cats = [...cats.filter((c) => c.id !== o.cat.id), o.cat]
     if (o.t === 'day' && !days.includes(o.day)) days = [...days, o.day]
     if (o.t === 'attempt' && !attempts.some((a) => a.id === o.id && a.ts === o.ts)) attempts = [...attempts, { id: o.id, score: o.score, ts: o.ts }]
+    if (o.t === 'rescore') attempts = attempts.map((a) => (a.id === o.id && a.ts === o.at ? { ...a, score: o.score } : a))
     if (o.t === 'vote') votes = { ...votes, [o.id]: o.v }
     if (o.t === 'restore') ({ book, mine, cats, days = days, attempts = attempts, votes = votes, prompts = prompts } = o)
   }
@@ -266,6 +267,25 @@ export function nextPrompt() {
   if (r?.first != null) set({ round: { ...r, i: r.i + 1, scores: [...r.scores, r.first], result: null, pending: null, first: null } })
 }
 
+/** Changes your latest score for a question. */
+function rescore(id: string, score: number) {
+  const a = state.attempts.findLast((x) => x.id === id)
+  if (a) push({ t: 'rescore', id, at: a.ts, score, ts: ts() })
+}
+/** You said the right thing but were misheard: counts as 10. Returns an undo. */
+export function saidIt(p: Prompt) {
+  const before = state.round
+  if (!before?.result || before.first == null || before.ids[before.i] !== p.id) return () => {}
+  const old = before.first
+  rescore(p.id, 10)
+  set({ round: { ...before, first: 10, result: { score: 10, feedback: '', fixed: '', heard: p.es } } })
+  return () => {
+    rescore(p.id, old)
+    // only step back if you're still on that question
+    if (state.round?.i === before.i && state.round.ids[before.i] === p.id) set({ round: before })
+  }
+}
+
 /** Move on without a rating. An earlier score for this question still counts. */
 export function skipPrompt() {
   const r = state.round
@@ -314,6 +334,13 @@ const setTurn = (p: Partial<Turn>) => {
 }
 export const sayInTalk = (heard: string, typed: boolean) => setTurn({ said: { heard, typed }, result: null })
 export const retryTalk = () => setTurn({ said: null, result: null })
+/** You gave the suggested reply but were misheard: counts as 10, and they answer what you really said. */
+export function saidItInTalk() {
+  const t = state.talk, turn = t?.turns.at(-1)
+  if (!t || !turn?.result || turn.first == null) return
+  rescore(`talk:${t.ids[t.i]}`, 10)
+  set({ talk: { ...t, scores: [...t.scores.slice(0, -1), 10], turns: [...t.turns.slice(0, -1), { ...turn, first: 10, said: { heard: turn.line.reply.es, typed: true }, result: null }] } })
+}
 /** Sends the conversation so far; gives back your rating and what they say next. */
 export function rateTalk(): Promise<TalkRating> {
   const turns = (state.talk?.turns ?? []).map((t) => ({ they: t.line.es, you: t.said?.heard ?? '' }))

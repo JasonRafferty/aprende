@@ -73,6 +73,8 @@ export type Op =
   | { t: 'cat'; cat: Cat; ts: number }
   | { t: 'day'; day: string; ts: number }
   | { t: 'attempt'; id: string; score: number; ts: number }
+  /** changes the score of an answer already given (it was misheard) */
+  | { t: 'rescore'; id: string; at: number; score: number; ts: number }
   /** 1 relevant, -1 not relevant (never asked again), 0 cleared */
   | { t: 'vote'; id: string; v: number; ts: number }
   | ({ t: 'restore'; ts: number } & Backup)

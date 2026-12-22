@@ -3,10 +3,10 @@ import { level } from '../shared/learn.ts'
 import { sameAnswer } from '../shared/match.ts'
 import type { Line, TalkRating } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
-import { Answer, Rate, VERDICT } from './Learn.tsx'
+import { Answer, Rate, SaidThis, VERDICT } from './Learn.tsx'
 import { canListen } from './listen.ts'
 import { say } from './phrase.tsx'
-import { carryOnTalk, nextTalk, rateTalk, retryTalk, sayInTalk, startTalk, talkRated, useStore, type Turn } from './store.ts'
+import { carryOnTalk, nextTalk, rateTalk, retryTalk, saidItInTalk, sayInTalk, startTalk, talkRated, useStore, type Turn } from './store.ts'
 import { hush } from './speech.ts'
 import { buzz } from './ui.tsx'
 import { Words } from './Words.tsx'
@@ -65,7 +65,7 @@ export function Talk({ home }: { home: () => void }) {
             {r?.feedback && <p>{r.feedback}</p>}
             {r?.means && <dl className="means first"><dt>You said</dt><dd>{r.means}</dd></dl>}
             {r?.fixed && <Say title="Your version, put right" es={r.fixed} />}
-            {r && !sameAnswer(r.heard, turn.line.reply.es, true) && <Say title={r.score > 0 ? 'Another way to reply' : 'One way to reply'} es={turn.line.reply.es} en={turn.line.reply.en} />}
+            {r && !sameAnswer(r.heard, turn.line.reply.es, true) && <Say title={r.score > 0 ? 'Another way to reply' : 'One way to reply'} es={turn.line.reply.es} en={turn.line.reply.en} misheard={said && lv < 2 ? saidItInTalk : undefined} />}
             <div className="row alts">
               <button className="btn" onClick={retryTalk}><Icon n={canListen ? 'mic' : 'pen'} />Try again</button>
             </div>
@@ -110,7 +110,7 @@ const Past = ({ turn: { line, said, result } }: { turn: Turn }) => (
   </>
 )
 
-const Say = ({ title, es, en }: { title: string; es: string; en?: string }) => (
+const Say = ({ title, es, en, misheard }: { title: string; es: string; en?: string; misheard?: () => void }) => (
   <div className="said">
     <h3>{title} <span>· tap a word</span></h3>
     <div className="es"><Words es={es} en={en} /></div>
@@ -119,5 +119,6 @@ const Say = ({ title, es, en }: { title: string; es: string; en?: string }) => (
       <button className="btn" onClick={() => say(es)}><Icon n="play" />Play</button>
       <button className="btn" onClick={() => say(es, true)}><Icon n="slow" />Slowly</button>
     </div>
+    {misheard && <SaidThis onClick={misheard} />}
   </div>
 )

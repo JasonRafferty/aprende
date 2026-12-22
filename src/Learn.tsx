@@ -7,7 +7,7 @@ import { MakeMore } from './Home.tsx'
 import { Icon } from './icons.tsx'
 import { canListen, listen } from './listen.ts'
 import { say } from './phrase.tsx'
-import { answerPrompt, nextPrompt, notRelevant, promptById, rateAnswer, restoreAt, retryPrompt, skipPrompt, savePrompt, savedId, startRound, submitAnswer, toggleRelevant, unsavePrompt, useStore, wordMeanings } from './store.ts'
+import { answerPrompt, nextPrompt, notRelevant, promptById, rateAnswer, restoreAt, retryPrompt, saidIt, skipPrompt, savePrompt, savedId, startRound, submitAnswer, toggleRelevant, unsavePrompt, useStore, wordMeanings } from './store.ts'
 import { buzz, openSheet, toast } from './ui.tsx'
 import { Words } from './Words.tsx'
 
@@ -153,6 +153,11 @@ export function Answer({ warm, submit, dontKnow }: { warm: { es: string; en: str
   )
 }
 
+/** For when you said it right but were misheard. */
+export const SaidThis = ({ onClick }: { onClick: () => void }) => (
+  <div className="row"><button className="btn" onClick={() => { buzz(12); onClick() }}><Icon n="check" />I said this</button></div>
+)
+
 const Play = ({ es }: { es: string }) => (
   <div className="row">
     <button className="btn" onClick={() => say(es)}><Icon n="play" />Play</button>
@@ -227,6 +232,7 @@ function Result({ p, r, said, last }: { p: Prompt; r: Rating | null; said: { hea
         <div className="es"><Words es={p.es} en={p.en} /></div>
         <div className="mute">{p.tip}</div>
         <Play es={p.es} />
+        {r && r.heard && lv < 2 && <SaidThis onClick={() => toast('Counted as right', saidIt(p))} />}
       </div>
       {!r?.means && mine}
       {r?.fixed && r.fixed !== p.es && (

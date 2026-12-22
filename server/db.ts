@@ -59,6 +59,7 @@ export function apply(ops: Op[]) {
         case 'cat': saveCat(o.cat, o.ts); break
         case 'day': db.prepare('INSERT OR IGNORE INTO days (day) VALUES (?)').run(o.day); break
         case 'attempt': db.prepare('INSERT OR IGNORE INTO attempts (question_id, ts, score) VALUES (?, ?, ?)').run(o.id, o.ts, o.score); break
+        case 'rescore': db.prepare('UPDATE attempts SET score = ? WHERE question_id = ? AND ts = ?').run(o.score, o.id, o.at); break
         case 'vote':
           if (o.v) db.prepare('INSERT OR REPLACE INTO votes (question_id, v) VALUES (?, ?)').run(o.id, o.v)
           else db.prepare('DELETE FROM votes WHERE question_id = ?').run(o.id)
