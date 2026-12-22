@@ -5,7 +5,7 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
 import { level } from '../shared/learn.ts'
 import { PROMPTS } from '../shared/prompts.ts'
-import type { Cat, Op, Phrase, Prompt } from '../shared/types.ts'
+import type { Cat, Op, Phrase, Prompt, Word } from '../shared/types.ts'
 import * as db from './db.ts'
 import * as ai from './ai.ts'
 import { warm } from './codex.ts'
@@ -61,6 +61,9 @@ app.post('/api/hear', async (c) => {
   return c.json({ text: await hear(wav) })
 })
 
+/** Ratings on their way right now: background work waits for these. */
+let rating = 0
+
 app.post('/api/rate', async (c) => {
   needAI()
   const { id, heard, typed } = await c.req.json<{ id: string; heard: string[]; typed?: boolean }>()
@@ -68,8 +71,22 @@ app.post('/api/rate', async (c) => {
   if (!p) return c.json({ error: 'Unknown question' }, 404)
   const said = (Array.isArray(heard) ? heard : []).map((x) => String(x).trim().slice(0, 300)).filter(Boolean).slice(0, 3)
   if (!said.length) return c.json({ error: 'Nothing was heard' }, 400)
-  return c.json(await ai.rate(p, said, Boolean(typed)))
+  rating++
+  try { return c.json(await ai.rate(p, said, Boolean(typed))) } finally { rating-- }
 })
+
+/** Word meanings for a phrase, saved for next time. Two requests for the same phrase share one ChatGPT call. */
+const asking = new Map<string, Promise<Word[]>>()
+function wordsFor(es: string, en: string): Promise<Word[]> {
+  const saved = db.getWords(es)
+  if (saved) return Promise.resolve(saved)
+  let p = asking.get(es)
+  if (!p) {
+    p = ai.words(es, en).then((w) => { db.saveWords(es, w); return w }).finally(() => asking.delete(es))
+    asking.set(es, p)
+  }
+  return p
+}
 
 app.post('/api/words', async (c) => {
   const { es, en } = await c.req.json<{ es: string; en?: string }>()
@@ -78,19 +95,15 @@ app.post('/api/words', async (c) => {
   const saved = db.getWords(text)
   if (saved) return c.json({ words: saved })
   needAI()
-  const words = await ai.words(text, (en ?? '').trim().slice(0, 300))
-  db.saveWords(text, words)
-  return c.json({ words })
+  return c.json({ words: await wordsFor(text, (en ?? '').trim().slice(0, 300)) })
 })
 
-/** Look up the words of new phrases in the background, a few at a time, so taps are instant later. */
+/** Look up the words of new phrases in the background, one at a time and never while an answer is being rated. */
 async function prepareWords(list: Prompt[]) {
-  const todo = list.filter((p) => !db.getWords(p.es))
-  await Promise.all([0, 1, 2].map(async () => {
-    for (let p = todo.shift(); p; p = todo.shift()) {
-      try { db.saveWords(p.es, await ai.words(p.es, p.en)) } catch (e) { console.error('words', p.es, (e as Error).message) }
-    }
-  }))
+  for (const p of list) {
+    while (rating) await new Promise((r) => setTimeout(r, 250))
+    try { await wordsFor(p.es, p.en) } catch (e) { console.error('words', p.es, (e as Error).message) }
+  }
 }
 
 app.post('/api/generate', async (c) => {
