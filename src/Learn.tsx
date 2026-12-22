@@ -40,6 +40,7 @@ export function Learn({ home }: { home: () => void }) {
   const answered = Boolean(r.result || r.pending)
   const liked = s.votes[p.id] === 1
   return (
+    <>
     <div className="learn">
       <div className="learn-top"><span>Question {r.i + 1} of {r.ids.length}</span></div>
       <div className="bar"><i style={{ width: `${((r.i + (answered ? 1 : 0)) / r.ids.length) * 100}%` }} /></div>
@@ -53,8 +54,9 @@ export function Learn({ home }: { home: () => void }) {
         </div>
         {!answered && <Answer key={p.id} p={p} />}
       </div>
-      {answered && <Result p={p} r={r.result} said={r.pending ?? null} last={r.i + 1 === r.ids.length} />}
     </div>
+    {answered && <Result p={p} r={r.result} said={r.pending ?? null} last={r.i + 1 === r.ids.length} />}
+    </>
   )
 }
 
@@ -192,6 +194,7 @@ function Result({ p, r, said, last }: { p: Prompt; r: Rating | null; said: { hea
   const lv = level(r?.score ?? 0)
   const heard = r?.heard ?? said?.heard
   return (
+    <>
     <div className="tile result">
       {!r ? said && <Rate p={p} said={said} stuck={setStuck} /> : <div className="mark" role="status">
         {r.score > 0 && <span className={`badge s${lv}`}><span>{r.score}<small>/10</small></span></span>}
@@ -221,9 +224,12 @@ function Result({ p, r, said, last }: { p: Prompt; r: Rating | null; said: { hea
         <button className="btn" onClick={retryPrompt}><Icon n={canListen ? 'mic' : 'pen'} />Try again</button>
         <SaveButton p={p} />
       </div>
+    </div>
+    <div className="next-bar">
       {!r && stuck
         ? <button className="btn wide big" onClick={skipPrompt}>Skip, don't count it</button>
         : <button className="btn pri wide big" disabled={!r} onClick={nextPrompt}>{last ? 'Finish' : 'Next'}</button>}
     </div>
+    </>
   )
 }

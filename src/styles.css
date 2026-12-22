@@ -221,10 +221,13 @@ section:first-of-type h3.group{margin-top:0}
 /* the ring grows with your voice (--loud, 0 to 1) */
 .mic.live{background:var(--bad);box-shadow:0 0 0 calc(4px + var(--loud,0)*22px) rgba(201,60,60,.3);transition:transform .1s,box-shadow .1s}
 .talk .live-text{font-weight:600;min-height:1.55em}
-.learn .alts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
-.learn .alts .btn{width:100%;padding-inline:var(--s2);white-space:nowrap}
-.learn .alts .btn:only-child{grid-column:1/-1}
-.result{display:grid;gap:var(--s3)}
+.alts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
+.alts .btn{width:100%;padding-inline:var(--s2);white-space:nowrap}
+.alts .btn:only-child{grid-column:1/-1}
+.result{display:grid;gap:var(--s3);margin-top:var(--s4)}
+/* Next stays just above the tab bar however long the result is; messages sit above it */
+.next-bar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px));padding:var(--s3) 0;background:var(--bg);z-index:2}
+.app:has(.next-bar)~.toast{bottom:calc(156px + env(safe-area-inset-bottom,0px))}
 .result p{margin:0}
 .mark{display:flex;align-items:center;gap:var(--s3)}
 .mark b{font-size:var(--t3)}
