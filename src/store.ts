@@ -323,14 +323,10 @@ export async function explain(id: string): Promise<Explanation> {
 }
 
 // ---------- startup ----------
+/** Both at once. sync() alone decides whether we're online, so the two can finish in either order. */
 async function connect() {
-  try {
-    const h = await api<{ ai: boolean }>('/health')
-    set({ aiReady: h.ai, online: true })
-  } catch {
-    set({ online: false, aiReady: false })
-  }
-  await sync()
+  const health = api<{ ai: boolean }>('/health').then((h) => set({ aiReady: h.ai }), () => set({ aiReady: false }))
+  await Promise.all([health, sync()])
 }
 /** Runs once, when the app opens. Coming back online only reconnects, so listeners and timers never pile up. */
 export async function boot() {
