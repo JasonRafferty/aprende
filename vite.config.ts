@@ -7,6 +7,9 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Not sw.js: Cloudflare may still hold an old copy of that. The server also serves this file as /sw.js for older installs.
+      filename: 'service-worker.js',
+      injectRegister: 'inline',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Aprendé',
@@ -24,6 +27,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // new versions take over at once instead of waiting for every open copy of the app to close
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallbackDenylist: [/^\/api/],
       },

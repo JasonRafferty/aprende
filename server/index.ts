@@ -93,8 +93,34 @@ app.post('/api/explain/:id', async (c) => {
   return c.json(e)
 })
 
-// Built PWA
+// Open this on a phone stuck on an old version: installs the new one, then opens it. Your data is untouched.
+// It lives under /api because the installed app never answers those addresses from its own cache.
+app.get('/api/update', (c) => {
+  c.header('Cache-Control', 'no-store')
+  return c.html(`<!doctype html><meta name="viewport" content="width=device-width"><title>Updating</title>
+<body style="font:18px system-ui;text-align:center;padding:40vh 16px 0">Updating Aprendé…<script>
+(async () => {
+  try {
+    const reg = await navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
+    const ready = async () => { while (!reg.active || !reg.active.scriptURL.endsWith('/service-worker.js') || reg.active.state !== 'activated') await new Promise((r) => setTimeout(r, 100)) }
+    await Promise.race([ready(), new Promise((r) => setTimeout(r, 15000))])
+  } catch {}
+  location.replace('/')
+})()
+</script>`)
+})
+
+// Built PWA. Files under /assets have a hash in their name so can be kept for ever; everything else must be
+// checked every time, or Cloudflare and the phone hold on to old versions of the app.
+app.use('/*', async (c, next) => {
+  await next()
+  if (c.req.path.startsWith('/api')) return
+  const keep = c.req.path.startsWith('/assets/') && c.res.status === 200
+  c.res.headers.set('Cache-Control', keep ? 'public, max-age=31536000, immutable' : 'no-cache')
+})
+app.get('/sw.js', serveStatic({ path: './dist/service-worker.js' }))
 app.use('/*', serveStatic({ root: './dist' }))
+app.get('/assets/*', (c) => c.text('Not found', 404))
 app.get('*', serveStatic({ path: './dist/index.html' }))
 
 const port = Number(process.env.PORT ?? 3710)
