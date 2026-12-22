@@ -218,8 +218,8 @@ section:first-of-type h3.group{margin-top:0}
 .mic:active{transform:scale(.95)}
 .mic:disabled{opacity:.6}
 .mic .spin{width:30px;height:30px;border-width:3px}
-.mic.live{background:var(--bad);animation:pulse 1.4s ease-out infinite}
-@keyframes pulse{from{box-shadow:0 0 0 0 rgba(201,60,60,.5)}to{box-shadow:0 0 0 24px rgba(201,60,60,0)}}
+/* the ring grows with your voice (--loud, 0 to 1) */
+.mic.live{background:var(--bad);box-shadow:0 0 0 calc(4px + var(--loud,0)*22px) rgba(201,60,60,.3);transition:transform .1s,box-shadow .1s}
 .talk .live-text{font-weight:600;min-height:1.55em}
 .learn .alts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
 .learn .alts .btn{width:100%;padding-inline:var(--s2);white-space:nowrap}

@@ -50,7 +50,7 @@ async function hear(blob: Blob): Promise<string> {
 }
 
 /** Starts recording; stops by itself when you go quiet. `end` fires once with the words or an error, unless you cancel. */
-export function listen(on: { recorded: () => void; end: (text: string, error?: string) => void }) {
+export function listen(on: { recorded: () => void; level: (loud: number) => void; end: (text: string, error?: string) => void }) {
   let over = false
   let finish = () => { over = true; on.end('') }
   let release = () => {}
@@ -116,6 +116,7 @@ export function listen(on: { recorded: () => void; end: (text: string, error?: s
         meter.getFloatTimeDomainData(buf)
         const level = Math.sqrt(buf.reduce((n, x) => n + x * x, 0) / buf.length)
         const now = Date.now()
+        on.level(Math.min(1, level / (Math.max(0.012, floor * 3) * 4))) // 0 quiet, 1 loud; 0.25 counts as speaking
         if (level > Math.max(0.012, floor * 3)) { spoke = true; lastLoud = now }
         else floor = floor * 0.9 + level * 0.1
         // At most twice, so someone who pauses a lot doesn't queue up work on the server

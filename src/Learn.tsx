@@ -78,6 +78,7 @@ function Answer({ p }: { p: Prompt }) {
   const [live, setLive] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const micBtn = useRef<HTMLButtonElement>(null)
   const rec = useRef<ReturnType<typeof listen> | null>(null)
   useEffect(() => () => rec.current?.cancel(), [])
   // have the answer's word meanings ready by the time it is shown
@@ -89,7 +90,10 @@ function Answer({ p }: { p: Prompt }) {
     setText('')
     setLive(true)
     buzz(12)
+    const loud = (n: number) => micBtn.current?.style.setProperty('--loud', n.toFixed(2))
+    loud(0)
     rec.current = listen({
+      level: loud, // straight to the button, so the screen isn't redrawn 16 times a second
       recorded: () => { setLive(false); setBusy(true) },
       end: (words, error) => {
         setLive(false)
@@ -125,7 +129,7 @@ function Answer({ p }: { p: Prompt }) {
         </>
       ) : (
         <div className="talk">
-          <button className={`mic ${live ? 'live' : ''}`} aria-label={live ? 'Stop' : 'Record your answer'} disabled={busy || !s.online} onClick={mic}>
+          <button ref={micBtn} className={`mic ${live ? 'live' : ''}`} aria-label={live ? 'Stop' : 'Record your answer'} disabled={busy || !s.online} onClick={mic}>
             {busy ? <span className="spin" /> : <Icon n={live ? 'stop' : 'mic'} />}
           </button>
           <div className="live-text" lang="es-AR" aria-live="polite">{live ? 'Listening…' : busy ? 'Got it' : 'Tap and say it in Spanish'}</div>
