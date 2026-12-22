@@ -68,6 +68,23 @@ export function apply(ops: Op[]) {
           o.cats.forEach((c, i) => saveCat(c, o.ts + i))
           o.mine.forEach((p, i) => saveMine(p, o.ts + i))
           o.book.forEach((id, i) => addBook(id, o.ts + i))
+          // older backups don't have these, so what's here stays
+          if (o.days) {
+            db.exec('DELETE FROM days')
+            for (const d of o.days) db.prepare('INSERT OR IGNORE INTO days (day) VALUES (?)').run(d)
+          }
+          if (o.attempts) {
+            db.exec('DELETE FROM attempts')
+            for (const a of o.attempts) db.prepare('INSERT OR IGNORE INTO attempts (question_id, ts, score) VALUES (?, ?, ?)').run(a.id, a.ts, a.score)
+          }
+          if (o.votes) {
+            db.exec('DELETE FROM votes')
+            for (const [id, v] of Object.entries(o.votes)) if (v) db.prepare('INSERT INTO votes (question_id, v) VALUES (?, ?)').run(id, v)
+          }
+          if (o.prompts) {
+            db.exec('DELETE FROM prompts')
+            savePrompts(o.prompts)
+          }
           break
       }
     }

@@ -75,7 +75,7 @@ export type Op =
   | { t: 'attempt'; id: string; score: number; ts: number }
   /** 1 relevant, -1 not relevant (never asked again), 0 cleared */
   | { t: 'vote'; id: string; v: number; ts: number }
-  | { t: 'restore'; book: string[]; mine: Phrase[]; cats: Cat[]; ts: number }
+  | ({ t: 'restore'; ts: number } & Backup)
 
 /** Everything the server keeps for you */
 export interface ServerState {
@@ -88,6 +88,9 @@ export interface ServerState {
   /** questions ChatGPT has written for you */
   prompts: Prompt[]
 }
+
+/** Older backups only have your book, phrases and categories; restoring one leaves everything else alone. */
+export type Backup = Pick<ServerState, 'book' | 'mine' | 'cats'> & Partial<ServerState>
 
 /** ChatGPT's rating of something you said out loud on the Home screen */
 export interface Rating {

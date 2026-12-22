@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { Cat, Phrase } from '../shared/types.ts'
+import type { Backup } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
 import { say } from './phrase.tsx'
 import { ACCENTS, TEST_LINE, onVoices, pickVoice } from './speech.ts'
-import { addCat, backupText, getState, restoreBackup, setSettings, useStore, type Theme } from './store.ts'
+import { addCat, backup, backupText, restoreBackup, setSettings, useStore, type Theme } from './store.ts'
 import { toast } from './ui.tsx'
 
 export function Settings() {
@@ -12,7 +12,7 @@ export function Settings() {
   useEffect(() => { onVoices(() => bump((n) => n + 1)) }, [])
   const [cat, setCat] = useState('')
   const [imp, setImp] = useState('')
-  let parsed: { book: string[]; mine: Phrase[]; cats: Cat[] } | null = null
+  let parsed: Backup | null = null
   try { const j = JSON.parse(imp); if (j.app === 'aprende') parsed = j } catch { /* not JSON yet */ }
 
   const copy = () => {
@@ -21,7 +21,7 @@ export function Settings() {
   }
   const restore = () => {
     if (!parsed) return
-    const old = { book: getState().book, mine: getState().mine, cats: getState().cats }
+    const old = backup()
     restoreBackup(parsed)
     setImp('')
     toast('Backup restored', () => restoreBackup(old))
@@ -68,7 +68,7 @@ export function Settings() {
       <label htmlFor="imp">Restore from a backup</label>
       <textarea id="imp" value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Paste a backup here" autoComplete="off" />
       <p className={`hint ${imp.trim() && !parsed ? 'err' : ''}`}>
-        {!imp.trim() ? 'Paste the text from "Copy backup". The prototype’s backups work too.' : parsed ? 'Looks good. This replaces your current book.' : "That doesn't look like an Aprendé backup."}
+        {!imp.trim() ? 'Paste the text from "Copy backup". The prototype’s backups work too.' : parsed ? parsed.attempts ? 'Looks good. This replaces your current book, scores and history.' : 'Looks good. This replaces your current book. Your scores stay as they are.' : "That doesn't look like an Aprendé backup."}
       </p>
       <div className="row"><button className="btn" disabled={!parsed} onClick={restore}>Restore backup</button></div>
     </>

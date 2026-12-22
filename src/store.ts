@@ -4,7 +4,7 @@ import { dueQuestions, pickQuestions } from '../shared/learn.ts'
 import { sameAnswer } from '../shared/match.ts'
 import { WORDS } from '../shared/words.ts'
 import { BOOK_TOPIC, PROMPTS, TOPICS } from '../shared/prompts.ts'
-import type { Cat, Explanation, Op, Phrase, Prompt, Rating, ServerState, Word } from '../shared/types.ts'
+import type { Backup, Cat, Explanation, Op, Phrase, Prompt, Rating, ServerState, Word } from '../shared/types.ts'
 
 export type Theme = 'auto' | 'light' | 'dark'
 export type Accent = 'es-AR' | 'es-ES' | 'es-MX' | 'es-US'
@@ -131,7 +131,7 @@ export function sync(): Promise<void> {
 
 /** Apply ops to a server snapshot (used for optimistic updates and to re-apply unsent ones). */
 function replay(base: ServerState, ops: Op[]): ServerState {
-  let { book, mine, cats, days, attempts, votes } = base
+  let { book, mine, cats, days, attempts, votes, prompts } = base
   for (const o of ops) {
     if (o.t === 'add') {
       if (o.at != null) book = book.filter((x) => x !== o.id).toSpliced(o.at, 0, o.id)
@@ -150,9 +150,9 @@ function replay(base: ServerState, ops: Op[]): ServerState {
     if (o.t === 'day' && !days.includes(o.day)) days = [...days, o.day]
     if (o.t === 'attempt' && !attempts.some((a) => a.id === o.id && a.ts === o.ts)) attempts = [...attempts, { id: o.id, score: o.score, ts: o.ts }]
     if (o.t === 'vote') votes = { ...votes, [o.id]: o.v }
-    if (o.t === 'restore') ({ book, mine, cats } = { book: o.book, mine: o.mine, cats: o.cats })
+    if (o.t === 'restore') ({ book, mine, cats, days = days, attempts = attempts, votes = votes, prompts = prompts } = o)
   }
-  return { book, mine, cats, days, attempts, votes, prompts: base.prompts }
+  return { book, mine, cats, days, attempts, votes, prompts }
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -180,9 +180,14 @@ export const deleteMine = (id: string) => {
 }
 export const addCat = (name: string) => push({ t: 'cat', cat: { id: 'x' + Date.now().toString(36), name }, ts: ts() })
 export const markDay = () => !state.days.includes(today()) && push({ t: 'day', day: today(), ts: ts() })
-export const restoreBackup = (b: { book: string[]; mine: Phrase[]; cats: Cat[] }) =>
-  push({ t: 'restore', book: b.book ?? [], mine: b.mine ?? [], cats: b.cats ?? [], ts: ts() })
-export const backupText = () => JSON.stringify({ app: 'aprende', v: 1, book: state.book, mine: state.mine, cats: state.cats })
+export const restoreBackup = ({ book, mine, cats, days, attempts, votes, prompts }: Backup) =>
+  push({ t: 'restore', book: book ?? [], mine: mine ?? [], cats: cats ?? [], days, attempts, votes, prompts, ts: ts() })
+/** Everything the server keeps for you. */
+export const backup = (): Backup => {
+  const { book, mine, cats, days, attempts, votes, prompts } = state
+  return { book, mine, cats, days, attempts, votes, prompts }
+}
+export const backupText = () => JSON.stringify({ app: 'aprende', v: 2, ...backup() })
 
 export const setSettings = (p: Partial<Settings>) => set({ settings: { ...state.settings, ...p } })
 
