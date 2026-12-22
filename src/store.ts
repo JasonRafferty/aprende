@@ -113,11 +113,13 @@ export function sync(): Promise<void> {
   if (syncing) return syncing
   syncing = (async () => {
     try {
-      const sent = state.pending
-      const srv = await api<ServerState>('/ops', { method: 'POST', body: JSON.stringify({ ops: sent }) })
-      // anything queued while we were sending stays queued and is re-applied on top
-      const rest = state.pending.slice(sent.length)
-      set({ pending: rest, online: true, synced: true, ...replay(srv, rest) })
+      do {
+        const sent = state.pending
+        const srv = await api<ServerState>('/ops', { method: 'POST', body: JSON.stringify({ ops: sent }) })
+        // anything queued while we were sending is re-applied on top, then sent straight away
+        const rest = state.pending.slice(sent.length)
+        set({ pending: rest, online: true, synced: true, ...replay(srv, rest) })
+      } while (state.pending.length)
     } catch {
       set({ online: false })
     } finally {
