@@ -94,6 +94,13 @@ function Answer({ p }: { p: Prompt }) {
       },
     })
   }
+  /** Throw the recording away: nothing is rated or counted, and you can go again. */
+  const cancel = () => {
+    rec.current?.cancel()
+    setLive(false)
+    setBusy(false)
+    buzz(10)
+  }
   const dontKnow = () => {
     rec.current?.cancel()
     answerPrompt(p.id, { score: 0, feedback: "No problem, that's how you learn it. Play it, then say it back.", fixed: '', heard: '' })
@@ -122,14 +129,16 @@ function Answer({ p }: { p: Prompt }) {
       )}
       {!s.online && <p className="hint err">You're offline. Ratings need the internet.</p>}
       {err && <p className="hint err" role="alert">{err}</p>}
-      <div className="row alts">
-        <button className="btn" disabled={busy} onClick={dontKnow}>I don't know</button>
+      {live || busy ? (
+        <div className="row alts"><button className="btn" onClick={cancel}><Icon n="x" />Cancel</button></div>
+      ) : <div className="row alts">
+        <button className="btn" onClick={dontKnow}>I don't know</button>
         {canListen && (
-          <button className="btn" disabled={busy} onClick={() => { rec.current?.cancel(); setLive(false); setText(''); setErr(''); setTyping(!typing) }}>
+          <button className="btn" onClick={() => { setText(''); setErr(''); setTyping(!typing) }}>
             <Icon n={typing ? 'mic' : 'pen'} />{typing ? 'Say it' : 'Type it'}
           </button>
         )}
-      </div>
+      </div>}
     </>
   )
 }
