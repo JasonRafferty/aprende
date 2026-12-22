@@ -142,10 +142,13 @@ Return {"score": a whole number 1-10 (9-10 = just how a porteño would say it, 7
 instead of vos, 4-6 = understandable but with real mistakes, 1-3 = wrong meaning, mostly missing or not Spanish),
 "feedback": 1-2 short, friendly, specific sentences in English, saying what was good and what to change,
 "fixed": their own sentence with only the mistakes put right, or "" if nothing needed fixing,
+"means": if what they said does not mean the same as "say", a faithful, natural English translation of the words they really
+said, keeping their mistakes in meaning (e.g. "We buy milk" when asked for "We need to buy milk"); "" if the meaning is right
+or it cannot be translated. This is only an explanation: it must not change the score,
 "heard": the guess you used, copied exactly}.`,
     { say: p.en, example: p.es, heard },
   )
   const score = Math.round(Number(r.score))
   if (!Number.isFinite(score)) throw new Error('ChatGPT gave no rating back')
-  return { score: Math.min(10, Math.max(1, score)), feedback: s(r.feedback), fixed: s(r.fixed), heard: s(r.heard) || heard[0] }
+  return { score: Math.min(10, Math.max(1, score)), feedback: s(r.feedback), fixed: s(r.fixed), means: s(r.means), heard: s(r.heard) || heard[0] }
 }

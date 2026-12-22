@@ -161,6 +161,13 @@ const Play = ({ es }: { es: string }) => (
   </div>
 )
 
+const bare = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '')
+/** The English you were asked for, with the words your answer left out in bold. */
+function Needed({ en, means }: { en: string; means: string }) {
+  const had = new Set(means.split(/\s+/).map(bare))
+  return <>{en.split(' ').map((w, i) => <span key={i}>{i > 0 && ' '}{had.has(bare(w)) ? w : <b>{w}</b>}</span>)}</>
+}
+
 /** Offer to skip once a rating has taken this long */
 const SLOW_MS = 10_000
 
@@ -211,6 +218,12 @@ function Result({ p, r, said, last }: { p: Prompt; r: Rating | null; said: { hea
         <div className="said">
           <h3>What I heard you say</h3>
           <div><Words es={heard} like={p.es} /></div>
+          {r?.means && lv < 2 && (
+            <dl className="means">
+              <dt>That means</dt><dd>{r.means}</dd>
+              <dt>You needed</dt><dd><Needed en={p.en} means={r.means} /></dd>
+            </dl>
+          )}
         </div>
       )}
       {r?.fixed && r.fixed !== p.es && (

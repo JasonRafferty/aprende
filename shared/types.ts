@@ -99,6 +99,8 @@ export interface Rating {
   feedback: string
   /** Your own sentence put right, when it needed it */
   fixed: string
+  /** What their words really mean in English, when that isn't what was asked for */
+  means?: string
   /** The words that were heard */
   heard: string
 }
