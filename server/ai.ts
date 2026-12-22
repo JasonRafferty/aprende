@@ -129,7 +129,10 @@ export async function rate(p: Prompt, heard: string[], typed: boolean): Promise<
         ? '"heard" is what they typed.'
         : `They spoke out loud and Spanish speech recognition wrote down "heard" (its best guess first, then other guesses).
 Use whichever guess is closest to a sensible answer. You cannot hear them, so never comment on their accent. If a word came out
-as a different, similar-sounding word, say that word was not clear and give a simple English-style hint for saying it.`
+as a different, similar-sounding word, say that word was not clear and give a simple English-style hint for saying it.
+The recogniser often writes the tú form (quieres, tienes) when the learner really said the vos form (querés, tenés). So for a
+tú form do not lower the score or put it in "fixed"; just remind them that Argentines use the vos form. It can also garble one
+word of an otherwise right sentence: go easy on that.`
     }
 "example" is one good answer, but any natural way an Argentine would say it is just as right.
 Ignore capitals, punctuation, missing accent marks and masculine/feminine endings about the speaker.

@@ -19,7 +19,7 @@ services:
     depends_on:
       - whisper
 
-  # Speech to text, Spanish only. Private: nothing outside this app can reach it.
+  # Speech to text, Spanish only: the small model takes about 1 second here (large-v3-turbo is more accurate but took 8). Private: nothing outside this app can reach it.
   whisper:
     image: ghcr.io/ggml-org/whisper.cpp@sha256:283caf5fce484c22aa4a4939bf00eee254a3c015d4f048f0a079b1f00596e483
     container_name: aprende-whisper
@@ -30,8 +30,8 @@ services:
       - whisper-models:/models
     command:
       - |
-        M=/models/ggml-large-v3-turbo-q5_0.bin
-        [ -s $$M ] || { curl -fL -o $$M.part https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin && mv $$M.part $$M; } || exit 1
+        M=/models/ggml-small-q8_0.bin
+        [ -s $$M ] || { curl -fL -o $$M.part https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q8_0.bin && mv $$M.part $$M; } || exit 1
         exec whisper-server -m $$M -l es -t 6 --host 0.0.0.0 --port 8080
 
 volumes:
