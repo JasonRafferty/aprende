@@ -38,11 +38,15 @@ export function ask(title: string, yesLabel: string, yes: () => void) {
 }
 
 export function Toast() {
-  const { toast: t } = useUI()
+  const { toast: now } = useUI()
+  // keep the words while it fades out, or it shrinks to an empty pill
+  const last = useRef(now)
+  if (now) last.current = now
+  const t = now ?? last.current
   return (
-    <div className={`toast ${t ? 'show' : ''}`} role="status" aria-live="polite">
+    <div className={`toast ${now ? 'show' : ''}`} role="status" aria-live="polite">
       <span>{t?.msg}</span>
-      {t?.undo && <button onClick={() => { t.undo?.(); set({ toast: null }) }}>Undo</button>}
+      {t?.undo && <button tabIndex={now ? 0 : -1} onClick={() => { t.undo?.(); set({ toast: null }) }}>Undo</button>}
     </div>
   )
 }

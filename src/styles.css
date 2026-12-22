@@ -218,15 +218,12 @@ section:first-of-type h3.group{margin-top:0}
 .mic:active{transform:scale(.95)}
 .mic:disabled{opacity:.6}
 .mic .spin{width:30px;height:30px;border-width:3px}
-/* listening: one ring breathes slowly so you can see it's on, the other grows with your voice (--loud, 0 to 1) */
+/* listening: the circle itself grows and shrinks with your voice (--loud, 0 to 1), with a halo that spreads further */
 .mic{position:relative}
-.mic.live{background:var(--bad)}
-.mic.live::before,.mic.live::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--bad);pointer-events:none}
-.mic.live::before{opacity:.28;transform:scale(calc(1 + var(--loud,0)*.45));transition:none;will-change:transform}
-.mic.live::after{opacity:0;animation:breathe 2s ease-out infinite}
+.mic.live,.mic.live:active{background:var(--bad);transform:scale(calc(1 + var(--loud,0)*.4));transition:none;will-change:transform}
+.mic.live::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--bad);opacity:.25;pointer-events:none;transform:scale(calc(1 + var(--loud,0)*.2));will-change:transform}
 .mic.live svg{position:relative;z-index:1}
-@keyframes breathe{0%{transform:scale(1);opacity:.35}100%{transform:scale(1.35);opacity:0}}
-.talk:has(.mic.live){gap:var(--s5);padding-top:var(--s5)}
+.talk{gap:var(--s6);padding-top:var(--s6)}
 .talk .live-text{font-weight:600;min-height:1.55em}
 .alts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
 .alts .btn{width:100%;padding-inline:var(--s2);white-space:nowrap}

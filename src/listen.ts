@@ -82,7 +82,7 @@ export function listen(on: { recorded: () => void; level: (loud: number) => void
     const away = () => { if (document.hidden) { end(''); release() } }
     /** held on to, or the browser may tidy it away mid-recording and the volume reads zero */
     let input: MediaStreamAudioSourceNode | undefined
-    release = () => { clearInterval(timer); cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', away); input?.disconnect(); stream.getTracks().forEach((t) => t.stop()); if (ctx.state !== 'closed') void ctx.close() }
+    release = () => { clearInterval(timer); cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', away); input?.disconnect(); input?.mediaStream.getTracks().forEach((t) => t.stop()); stream.getTracks().forEach((t) => t.stop()); if (ctx.state !== 'closed') void ctx.close() }
     if (over) return release()
     document.addEventListener('visibilitychange', away)
     try {
@@ -137,14 +137,19 @@ export function listen(on: { recorded: () => void; level: (loud: number) => void
       const recent: number[] = []
       let floor = 0.003
 
-      // The ring: every frame, up at once and down quickly, measured against your own voice so a soft one moves it too
-      let peak = 0.008
+      // The circle: every frame, from how loud you are right now. Up at once, down quickly, still when you're quiet.
       let shown = 0
+      let dead = 0
       const draw = () => {
         const v = volume()
-        peak = Math.max(v, peak * 0.997, floor * 6, 0.004)
-        const now = v <= floor * 1.8 ? 0 : Math.min(1, Math.log(v / (floor * 1.8)) / Math.log(peak / (floor * 1.8)))
-        shown = Math.max(now, shown * 0.8)
+        // some phones hand back a sleeping or silent meter: wake it, and after a second of pure zeros plug it in again
+        if (ctx.state === 'suspended') void ctx.resume()
+        dead = v === 0 ? dead + 1 : 0
+        if (dead === 60) { input?.disconnect(); input = ctx.createMediaStreamSource(stream.clone()); input.connect(meter) }
+        const db = 20 * Math.log10(Math.max(v, 1e-5))
+        const quiet = Math.max(-58, 20 * Math.log10(floor) + 6)
+        const now = Date.now() - t0 < SETTLE_MS ? 0 : Math.min(1, Math.max(0, (db - quiet) / (-14 - quiet))) ** 0.8
+        shown = Math.max(now, shown * 0.85)
         on.level(shown < 0.02 ? 0 : shown)
         frame = requestAnimationFrame(draw)
       }
