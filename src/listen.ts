@@ -5,9 +5,16 @@
 export const canListen = typeof MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
 
 const RATE = 16_000
+/** longest answer, counted from when you start speaking (the server listens to 15 seconds) */
 const MAX_MS = 12_000
 /** give up if you haven't started speaking by now */
-const START_MS = 6_000
+const START_MS = 20_000
+/** ignore the tap and buzz of the button itself */
+const SETTLE_MS = 400
+/** checks in a row (60ms each) that must be loud to count as speaking, so a knock or click doesn't */
+const LOUD_RUN = 3
+/** kept from before you started speaking, in seconds */
+const LEAD = 0.8
 /** finished speaking after this much quiet */
 const QUIET_MS = 1_300
 /** start writing it down after this much, in case you have finished */
@@ -22,15 +29,17 @@ const micError = (e: unknown) => {
   return "Couldn't record. Try again, or type it instead."
 }
 
-/** Turns the recording into the plain 16 kHz mono WAV the speech model needs. */
-async function toWav(blob: Blob): Promise<Blob> {
+/** Turns the recording into the plain 16 kHz mono WAV the speech model needs, without the wait before you spoke. */
+async function toWav(blob: Blob, from: number | null): Promise<Blob> {
   const ctx = new AudioContext()
   const audio = await ctx.decodeAudioData(await blob.arrayBuffer()).finally(() => void ctx.close())
-  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * RATE)), RATE)
+  // if speech was never noticed, the end of the recording is the best guess
+  const skip = Math.min(Math.max(0, from ?? audio.duration - MAX_MS / 1000), Math.max(0, audio.duration - 0.5))
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil((audio.duration - skip) * RATE)), RATE)
   const src = off.createBufferSource()
   src.buffer = audio
   src.connect(off.destination)
-  src.start()
+  src.start(0, skip)
   const pcm = (await off.startRendering()).getChannelData(0)
   const v = new DataView(new ArrayBuffer(44 + pcm.length * 2))
   const text = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)))
@@ -42,8 +51,8 @@ async function toWav(blob: Blob): Promise<Blob> {
   return new Blob([v.buffer], { type: 'audio/wav' })
 }
 
-async function hear(blob: Blob): Promise<string> {
-  const res = await fetch('/api/hear', { method: 'POST', headers: { 'content-type': 'audio/wav' }, body: await toWav(blob) })
+async function hear(blob: Blob, from: number | null): Promise<string> {
+  const res = await fetch('/api/hear', { method: 'POST', headers: { 'content-type': 'audio/wav' }, body: await toWav(blob, from) })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body.error ?? "Couldn't work out what you said. Try again.")
   return body.text
@@ -76,6 +85,9 @@ export function listen(on: { recorded: () => void; level: (loud: number) => void
       let spoke = false
       let byHand = false
       let lastLoud = 0
+      let run = 0
+      /** where your speech begins in the recording, in seconds */
+      let from: number | null = null
       /** words worked out during a pause; only good if you said nothing more after it */
       let early: { at: number; text: Promise<string> } | null = null
       let wantEarly = false
@@ -84,7 +96,7 @@ export function listen(on: { recorded: () => void; level: (loud: number) => void
         if (e.data.size) parts.push(e.data)
         if (!wantEarly || over || rec.state === 'inactive') return
         wantEarly = false
-        const text = hear(new Blob(parts, { type: rec.mimeType }))
+        const text = hear(new Blob(parts, { type: rec.mimeType }), from)
         text.catch(() => {}) // falls back to the full recording
         early = { at: Date.now(), text }
       }
@@ -94,7 +106,7 @@ export function listen(on: { recorded: () => void; level: (loud: number) => void
         if (!spoke && !byHand) return end('', NOTHING)
         on.recorded()
         try {
-          const full = () => hear(new Blob(parts, { type: rec.mimeType }))
+          const full = () => hear(new Blob(parts, { type: rec.mimeType }), from)
           const text = early && early.at > lastLoud ? await early.text.catch(full) : await full()
           end(text, text ? undefined : NOTHING)
         } catch (e) {
@@ -117,15 +129,18 @@ export function listen(on: { recorded: () => void; level: (loud: number) => void
         const level = Math.sqrt(buf.reduce((n, x) => n + x * x, 0) / buf.length)
         const now = Date.now()
         on.level(Math.min(1, level / (Math.max(0.012, floor * 3) * 4))) // 0 quiet, 1 loud; 0.25 counts as speaking
-        if (level > Math.max(0.012, floor * 3)) { spoke = true; lastLoud = now }
-        else floor = floor * 0.9 + level * 0.1
+        const loud = now - t0 > SETTLE_MS && level > Math.max(0.012, floor * 3)
+        run = loud ? run + 1 : 0
+        if (!spoke && run >= LOUD_RUN) { spoke = true; from = Math.max(0, (now - t0) / 1000 - LEAD) }
+        if (loud && spoke) lastLoud = now
+        if (!loud && now - t0 > SETTLE_MS) floor = floor * 0.9 + level * 0.1
         // At most twice, so someone who pauses a lot doesn't queue up work on the server
         if (spoke && tries < 2 && now - lastLoud > EARLY_MS && !wantEarly && !(early && early.at > lastLoud)) {
           tries++
           wantEarly = true
           rec.requestData()
         }
-        if (now - t0 > MAX_MS || (spoke ? now - lastLoud > QUIET_MS : now - t0 > START_MS)) stop()
+        if (spoke ? now - lastLoud > QUIET_MS || now - t0 > (from! + LEAD) * 1000 + MAX_MS : now - t0 > START_MS) stop()
       }, 60)
     } catch (e) {
       release()
