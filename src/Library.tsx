@@ -5,6 +5,10 @@ import { PhraseCard } from './phrase.tsx'
 import { addBook, getState, removeBook, restoreAt, useStore } from './store.ts'
 import { buzz, toast } from './ui.tsx'
 
+/** Lower case without accents, so "cafe" finds "café" */
+const fold = (t: string) => t.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+const SEARCH = LIBRARY.map((p) => ({ p, text: fold(`${p.es} ${p.en} ${p.std}`) }))
+
 /** Nine situation tiles; tap one to see its phrases. Search sits behind an icon. */
 export function Library({ query, setQuery, cat, setCat, searching, setSearching, go }: {
   query: string; setQuery: (q: string) => void; cat: string | null; setCat: (c: string | null) => void
@@ -12,7 +16,7 @@ export function Library({ query, setQuery, cat, setCat, searching, setSearching,
 }) {
   const s = useStore()
   const inp = useRef<HTMLInputElement>(null)
-  const q = query.trim().toLowerCase()
+  const q = fold(query.trim())
   useEffect(() => {
     if (!cat) return
     try {
@@ -23,7 +27,7 @@ export function Library({ query, setQuery, cat, setCat, searching, setSearching,
   }, [cat])
 
   if (searching) {
-    const list = q ? LIBRARY.filter((p) => `${p.es} ${p.en} ${p.std}`.toLowerCase().includes(q)) : []
+    const list = q ? SEARCH.filter((x) => x.text.includes(q)).map((x) => x.p) : []
     return (
       <>
         <div className="bar-row">
