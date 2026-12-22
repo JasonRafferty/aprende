@@ -9,6 +9,7 @@ import type { Cat, Op, Phrase, Prompt } from '../shared/types.ts'
 import * as db from './db.ts'
 import * as ai from './ai.ts'
 import { warm } from './codex.ts'
+import { hear } from './hear.ts'
 
 const app = new Hono()
 
@@ -54,6 +55,12 @@ app.post('/api/check', async (c) => {
   return c.json(await ai.check(es.trim().slice(0, 300), (en ?? '').trim().slice(0, 300)))
 })
 
+app.post('/api/hear', async (c) => {
+  const wav = await c.req.arrayBuffer()
+  if (wav.byteLength < 1000 || wav.byteLength > 1_000_000) return c.json({ error: 'That recording is too short or too long. Try again.' }, 400)
+  return c.json({ text: await hear(wav) })
+})
+
 app.post('/api/rate', async (c) => {
   needAI()
   const { id, heard, typed } = await c.req.json<{ id: string; heard: string[]; typed?: boolean }>()
@@ -62,6 +69,18 @@ app.post('/api/rate', async (c) => {
   const said = (Array.isArray(heard) ? heard : []).map((x) => String(x).trim().slice(0, 300)).filter(Boolean).slice(0, 3)
   if (!said.length) return c.json({ error: 'Nothing was heard' }, 400)
   return c.json(await ai.rate(p, said, Boolean(typed)))
+})
+
+app.post('/api/words', async (c) => {
+  const { es, en } = await c.req.json<{ es: string; en?: string }>()
+  const text = es?.trim().slice(0, 300)
+  if (!text) return c.json({ error: 'No phrase' }, 400)
+  const saved = db.getWords(text)
+  if (saved) return c.json({ words: saved })
+  needAI()
+  const words = await ai.words(text, (en ?? '').trim().slice(0, 300))
+  db.saveWords(text, words)
+  return c.json({ words })
 })
 
 app.post('/api/generate', async (c) => {

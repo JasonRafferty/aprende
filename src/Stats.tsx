@@ -4,6 +4,7 @@ import { topicName } from '../shared/prompts.ts'
 import { Icon } from './icons.tsx'
 import { say } from './phrase.tsx'
 import { allPrompts, pool, startRound, streak, useStore, type Source } from './store.ts'
+import { Words } from './Words.tsx'
 
 const out10 = (x: number) => x.toFixed(1)
 
@@ -80,7 +81,7 @@ export function Stats({ go }: { go: (t: string) => void }) {
           {a.mostMissed.map(({ question: q, misses }) => (
             <div className="card" key={q.id}>
               <div className="line">
-                <div className="txt"><div className="es">{q.es}</div><div className="en">{q.en} · missed {misses}×</div></div>
+                <div className="txt"><div className="es"><Words es={q.es} en={q.en} /></div><div className="en">{q.en} · missed {misses}×</div></div>
                 <button className="btn icon round" aria-label="Play" onClick={() => say(q.es)}><Icon n="play" /></button>
               </div>
             </div>

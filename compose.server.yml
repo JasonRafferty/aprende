@@ -7,6 +7,7 @@ services:
     environment:
       PORT: 80
       DB_PATH: /data/aprende.db
+      WHISPER_URL: http://aprende-whisper:8080
     ports:
       - "192.168.0.35:3710:80"   # LAN access
     volumes:
@@ -14,10 +15,29 @@ services:
       - codex-auth:/root/.codex  # ChatGPT sign-in: docker exec -it aprende codex login --device-auth
     networks:
       - cloudflare_tunnel        # jrapp tunnel -> http://aprende:80
+      - default                  # private, to reach whisper
+    depends_on:
+      - whisper
+
+  # Speech to text, Spanish only. Private: nothing outside this app can reach it.
+  whisper:
+    image: ghcr.io/ggml-org/whisper.cpp@sha256:283caf5fce484c22aa4a4939bf00eee254a3c015d4f048f0a079b1f00596e483
+    container_name: aprende-whisper
+    restart: unless-stopped
+    cpus: 6
+    mem_limit: 2g
+    volumes:
+      - whisper-models:/models
+    command:
+      - |
+        M=/models/ggml-large-v3-turbo-q5_0.bin
+        [ -s $$M ] || { curl -fL -o $$M.part https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin && mv $$M.part $$M; } || exit 1
+        exec whisper-server -m $$M -l es -t 6 --host 0.0.0.0 --port 8080
 
 volumes:
   aprende-data:
   codex-auth:
+  whisper-models:
 
 networks:
   cloudflare_tunnel:

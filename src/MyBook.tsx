@@ -5,6 +5,7 @@ import { Icon } from './icons.tsx'
 import { Meta, PhraseCard, say } from './phrase.tsx'
 import { allCats, bookPhrases, checkPhrase, lookup, pool, saveMine, startRound, useStore } from './store.ts'
 import { buzz, closeSheet, openSheet, toast } from './ui.tsx'
+import { Words } from './Words.tsx'
 
 type Draft = Omit<Phrase, 'id'>
 
@@ -88,7 +89,7 @@ function Found({ d, onDone }: { d: Draft; onDone: () => void }) {
   const [cat, setCat] = useState(d.cat)
   return (
     <div className="card inset">
-      <div className="es">{d.es}</div>
+      <div className="es"><Words es={d.es} en={d.en} /></div>
       <div className="en">{d.en}</div>
       <Meta p={d} />
       <label htmlFor="aicat">Situation</label>

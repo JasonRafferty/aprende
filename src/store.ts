@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
 import { dueQuestions, pickQuestions } from '../shared/learn.ts'
 import { BOOK_TOPIC, PROMPTS, TOPICS } from '../shared/prompts.ts'
-import type { Cat, Explanation, Op, Phrase, Prompt, Rating, ServerState } from '../shared/types.ts'
+import type { Cat, Explanation, Op, Phrase, Prompt, Rating, ServerState, Word } from '../shared/types.ts'
 
 export type Theme = 'auto' | 'light' | 'dark'
 export type Accent = 'es-AR' | 'es-ES' | 'es-MX' | 'es-US'
@@ -32,7 +32,7 @@ interface State extends ServerState {
   explanations: Record<string, Explanation>
 }
 
-const K = { server: 'ap.server', settings: 'ap.settings', pending: 'ap.pending', explain: 'ap.explain', round: 'ap.round' }
+const K = { server: 'ap.server', settings: 'ap.settings', pending: 'ap.pending', explain: 'ap.explain', round: 'ap.round', words: 'ap.words' }
 const load = <T,>(k: string, d: T): T => {
   try {
     const v = localStorage.getItem(k)
@@ -277,6 +277,21 @@ export async function generatePrompts(about: string) {
   const have = new Set(state.prompts.map((p) => p.id))
   set({ prompts: [...state.prompts, ...prompts.filter((p) => !have.has(p.id))] })
   begin('new', prompts.map((p) => p.id))
+}
+export const wordKey = (w: string) => w.toLocaleLowerCase('es').normalize('NFC')
+const meanings = load<Record<string, Word[]>>(K.words, {})
+const asking = new Map<string, Promise<Word[]>>()
+/** Meanings for every word in a phrase. Asked once per phrase, then kept on the phone. */
+export function wordMeanings(es: string, en = ''): Promise<Word[]> {
+  if (meanings[es]) return Promise.resolve(meanings[es])
+  let p = asking.get(es)
+  if (!p) {
+    p = api<{ words: Word[] }>('/words', { method: 'POST', body: JSON.stringify({ es, en }) })
+      .then(({ words }) => { meanings[es] = words; store(K.words, meanings); return words })
+      .finally(() => asking.delete(es))
+    asking.set(es, p)
+  }
+  return p
 }
 export async function rateAnswer(id: string, heard: string[], typed: boolean) {
   if (state.pending.length) await sync() // your own phrases must reach the server first

@@ -8,6 +8,7 @@ import { canListen, listen } from './listen.ts'
 import { say } from './phrase.tsx'
 import { answerPrompt, nextPrompt, notRelevant, promptById, rateAnswer, retryPrompt, savePrompt, savedId, startRound, toggleRelevant, unsavePrompt, useStore } from './store.ts'
 import { buzz, openSheet, toast } from './ui.tsx'
+import { Words } from './Words.tsx'
 
 const VERDICT = ['Not quite', 'Nearly there', '¡Muy bien!']
 
@@ -97,11 +98,12 @@ function Answer({ p }: { p: Prompt }) {
     setLive(true)
     buzz(12)
     rec.current = listen({
-      text: setText,
-      end: (guesses, error) => {
+      recorded: () => { setLive(false); setBusy(true) },
+      end: (words, error) => {
         setLive(false)
+        setBusy(false)
         if (error) setErr(error)
-        else void rate(guesses, false)
+        else if (words) { setText(words); void rate([words], false) }
       },
     })
   }
@@ -127,8 +129,8 @@ function Answer({ p }: { p: Prompt }) {
           <button className={`mic ${live ? 'live' : ''}`} aria-label={live ? 'Stop' : 'Record your answer'} disabled={busy || !s.online} onClick={mic}>
             {busy ? <span className="spin" /> : <Icon n={live ? 'stop' : 'mic'} />}
           </button>
-          <div className="live-text" lang="es-AR" aria-live="polite">{text || (live ? 'Listening…' : 'Tap and say it in Spanish')}</div>
-          {busy && <div className="mute">Rating how you said it…</div>}
+          <div className="live-text" lang="es-AR" aria-live="polite">{text || (live ? 'Listening…' : busy ? 'Got it' : 'Tap and say it in Spanish')}</div>
+          {busy && <div className="mute">{text ? 'Rating how you said it…' : 'Writing down your Spanish…'}</div>}
         </div>
       )}
       {!s.online && <p className="hint err">You're offline. Ratings need the internet.</p>}
@@ -165,21 +167,21 @@ function Result({ p, r, last }: { p: Prompt; r: Rating; last: boolean }) {
       </div>
       {r.feedback && <p>{r.feedback}</p>}
       <div className="said model">
-        <h3>How an Argentine says it</h3>
-        <div className="es" lang="es-AR">{p.es}</div>
+        <h3>How an Argentine says it <span>· tap a word</span></h3>
+        <div className="es"><Words es={p.es} en={p.en} /></div>
         <div className="mute">{p.tip}</div>
         <Play es={p.es} />
       </div>
       {r.heard && (
         <div className="said">
           <h3>What I heard you say</h3>
-          <div lang="es-AR">{r.heard}</div>
+          <div><Words es={r.heard} /></div>
         </div>
       )}
       {r.fixed && r.fixed !== p.es && (
         <div className="said">
           <h3>Your version, put right</h3>
-          <div className="es" lang="es-AR">{r.fixed}</div>
+          <div className="es"><Words es={r.fixed} /></div>
           <Play es={r.fixed} />
         </div>
       )}

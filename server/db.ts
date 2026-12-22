@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { Cat, Explanation, Op, Phrase, Prompt, ServerState } from '../shared/types.ts'
+import type { Cat, Explanation, Op, Phrase, Prompt, ServerState, Word } from '../shared/types.ts'
 
 const path = process.env.DB_PATH ?? './data/aprende.db'
 mkdirSync(dirname(path), { recursive: true })
@@ -15,6 +15,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS explanations (phrase_id TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS attempts (question_id TEXT NOT NULL, ts INTEGER NOT NULL, score INTEGER NOT NULL, PRIMARY KEY (question_id, ts));
   CREATE TABLE IF NOT EXISTS votes (question_id TEXT PRIMARY KEY, v INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS words (es TEXT PRIMARY KEY, json TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS prompts (id TEXT PRIMARY KEY, json TEXT NOT NULL, created INTEGER NOT NULL);
 `)
 
@@ -69,6 +70,12 @@ export function apply(ops: Op[]) {
     throw e
   }
 }
+
+export function getWords(es: string): Word[] | undefined {
+  const r = db.prepare('SELECT json FROM words WHERE es = ?').get(es)
+  return r ? (JSON.parse(String(r.json)) as Word[]) : undefined
+}
+export const saveWords = (es: string, w: Word[]) => db.prepare('INSERT OR REPLACE INTO words (es, json) VALUES (?, ?)').run(es, JSON.stringify(w))
 
 export function savePrompts(ps: Prompt[]) {
   const now = Date.now()

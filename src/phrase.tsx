@@ -4,6 +4,7 @@ import { Icon } from './icons.tsx'
 import { speak } from './speech.ts'
 import { addBook, byId, deleteMine, explain, getState, inBook, isMine, removeBook, restoreAt, useStore } from './store.ts'
 import { ask, buzz, closeSheet, openSheet, toast } from './ui.tsx'
+import { Words } from './Words.tsx'
 
 let warned = false
 export function say(text: string, slow = false) {
@@ -70,7 +71,7 @@ export function PhraseCard({ p, lib }: { p: Phrase; lib?: boolean }) {
       <div className="line" role="button" tabIndex={0} aria-expanded={open}
         onClick={() => setOpen(!open)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpen(!open))}>
         <div className="txt">
-          <div className="es">{p.es}</div>
+          <div className="es">{open ? <Words es={p.es} en={p.en} /> : p.es}</div>
           <div className="en">{p.en}</div>
         </div>
         <button className="btn icon round" aria-label="Play" onClick={(e) => { e.stopPropagation(); say(p.es) }}><Icon n="play" /></button>
@@ -152,7 +153,7 @@ function Explain({ p }: { p: Phrase }) {
           {e.examples.map((x, i) => (
             <div className="example" key={i}>
               <button className="btn icon" aria-label="Play example" onClick={() => say(x.es)}><Icon n="play" /></button>
-              <div><b>{x.es}</b><div className="mute">{x.en}</div></div>
+              <div><b><Words es={x.es} en={x.en} /></b><div className="mute">{x.en}</div></div>
             </div>
           ))}
         </div>

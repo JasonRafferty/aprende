@@ -49,6 +49,13 @@ export interface Prompt {
   tip: string
 }
 
+/** One word of a phrase and what it means there */
+export interface Word {
+  w: string
+  en: string
+  note: string
+}
+
 /** One answered question: score 0-10 */
 export interface Attempt {
   id: string

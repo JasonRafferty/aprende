@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { TOPICS } from '../shared/prompts.ts'
-import type { Cat, Check, Explanation, Lookup, Phrase, Prompt, Rating } from '../shared/types.ts'
+import type { Cat, Check, Explanation, Lookup, Phrase, Prompt, Rating, Word } from '../shared/types.ts'
 import { ask as codexAsk } from './codex.ts'
 
 /** AI runs through the Codex CLI signed in with your ChatGPT account (`codex login`). AI_DISABLED=1 turns it off. */
@@ -83,6 +83,21 @@ such as how the voseo form works, "examples": 3 short everyday example sentences
     origin: s(r.origin),
     examples: ex.slice(0, 4).map((x: any) => ({ es: s(x?.es), en: s(x?.en) })).filter((x) => x.es),
   }
+}
+
+/** What each word of a phrase means in that phrase. */
+export async function words(es: string, en: string): Promise<Word[]> {
+  const r = await ask<{ words?: any[] }>(
+    `The learner taps single words in the Argentine Spanish phrase "es" to see what they mean. Return {"words": one item for
+every different word, in order: {"w": the word exactly as written, "en": its short English meaning in this phrase (1-4 words),
+"note": under 14 words of help, or "" if there is nothing useful: for a verb, give the infinitive with its meaning and which
+person or tense this is (e.g. "from comprar, to buy: vos form"); for a word that only makes sense in a set phrase, give the
+whole expression and its meaning}}.`,
+    { es, meaning: en },
+  )
+  const list = (Array.isArray(r.words) ? r.words : []).map((x) => ({ w: s(x?.w), en: s(x?.en), note: s(x?.note) })).filter((x) => x.w && x.en)
+  if (!list.length) throw new Error('ChatGPT gave no meanings back')
+  return list
 }
 
 /** Writes ten new things to say, steered by what the learner marked relevant or not. */
