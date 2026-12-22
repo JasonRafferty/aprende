@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { level } from '../shared/learn.ts'
+import { sameAnswer } from '../shared/match.ts'
 import { topicName } from '../shared/prompts.ts'
 import type { Prompt, Rating } from '../shared/types.ts'
 import { MakeMore } from './Home.tsx'
@@ -200,6 +201,8 @@ function Result({ p, r, said, last }: { p: Prompt; r: Rating | null; said: { hea
   const [stuck, setStuck] = useState(false)
   const lv = level(r?.score ?? 0)
   const heard = r?.heard ?? said?.heard
+  // right, but not word for word the app's version
+  const another = r && lv === 2 && !r.fixed && !sameAnswer(r.heard, p.es, true)
   return (
     <>
     <div className="tile result">
@@ -209,7 +212,7 @@ function Result({ p, r, said, last }: { p: Prompt; r: Rating | null; said: { hea
       </div>}
       {r?.feedback && <p>{r.feedback}</p>}
       <div className="said model">
-        <h3>How an Argentine says it <span>· tap a word</span></h3>
+        <h3>{another ? <><b className="yours">Yours is right.</b> Another way to say it</> : 'One way to say it'} <span>· tap a word</span></h3>
         <div className="es"><Words es={p.es} en={p.en} /></div>
         <div className="mute">{p.tip}</div>
         <Play es={p.es} />

@@ -200,6 +200,7 @@ section:first-of-type h3.group{margin-top:0}
 .meaning{display:flex;align-items:center;gap:var(--s3);margin:var(--s3) 0 var(--s1);padding:var(--s2) var(--s3);border-radius:var(--r1);background:var(--press);color:var(--ink);font-size:var(--t2);font-weight:400;line-height:1.4;cursor:default}
 .meaning .btn{flex:none}
 .meaning small{display:block;color:var(--mute);font-size:var(--t1)}
+.yours{color:light-dark(#1f7044,#7fd6a4)}
 .said h3 span{font-weight:400}
 /* learn: say it in Spanish */
 .votes{display:flex;gap:var(--s2);flex-wrap:wrap}
