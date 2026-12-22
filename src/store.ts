@@ -324,10 +324,16 @@ const opening = (id: string | undefined): Turn[] => {
   return line ? [newTurn({ es: line.es, en: line.en, reply: line.reply })] : []
 }
 const newTurn = (line: Line): Turn => ({ line, said: null, result: null, first: null })
-/** Five conversations, ones you haven't had (or had least) first. */
+/** Conversations share scores and votes with questions, under this id. */
+export const talkId = (id: string) => `talk:${id}`
+/** Conversations you haven't had (or had least) first, relevant ones sooner, never ones you turned down. */
+function pickTalks(n: number, skip: string[] = []) {
+  const rank = (id: string) => state.attempts.filter((a) => a.id === talkId(id)).length + Math.random() * 0.9 - (state.votes[talkId(id)] === 1 ? 1 : 0)
+  const left = TALKS.filter((t) => state.votes[talkId(t.id)] !== -1 && !skip.includes(t.id))
+  return left.map((t) => ({ id: t.id, rank: rank(t.id) })).sort((a, b) => a.rank - b.rank).slice(0, n).map((x) => x.id)
+}
 export function startTalk() {
-  const had = (id: string) => state.attempts.filter((a) => a.id === `talk:${id}`).length
-  const ids = TALKS.map((t) => ({ id: t.id, rank: had(t.id) + Math.random() * 0.9 })).sort((a, b) => a.rank - b.rank).slice(0, TALK_SET).map((x) => x.id)
+  const ids = pickTalks(TALK_SET)
   set({ talk: { ids, i: 0, turns: opening(ids[0]), scores: [] } })
 }
 export const talkOpen = (s = state) => (s.talk?.turns.length ? s.talk : null)
@@ -341,7 +347,7 @@ export const retryTalk = () => setTurn({ said: null, result: null })
 export function saidItInTalk() {
   const t = state.talk, turn = t?.turns.at(-1)
   if (!t || !turn?.result || turn.first == null) return
-  rescore(`talk:${t.ids[t.i]}`, 10)
+  rescore(talkId(t.ids[t.i]), 10)
   set({ talk: { ...t, scores: [...t.scores.slice(0, -1), 10], turns: [...t.turns.slice(0, -1), { ...turn, first: 10, said: { heard: turn.line.reply.es, typed: true }, result: null }] } })
 }
 /** Sends the conversation so far; gives back your rating and what they say next. */
@@ -354,7 +360,7 @@ export function talkRated(said: Said | null, result: TalkRating) {
   const t = state.talk, turn = t?.turns.at(-1)
   if (!t || !turn || turn.said !== said || turn.result) return
   if (turn.first == null) {
-    push({ t: 'attempt', id: `talk:${t.ids[t.i]}`, score: result.score, ts: ts() })
+    push({ t: 'attempt', id: talkId(t.ids[t.i]), score: result.score, ts: ts() })
     markDay()
     set({ talk: { ...t, scores: [...t.scores, result.score] } })
   }
@@ -368,6 +374,21 @@ export function carryOnTalk() {
 export function nextTalk() {
   const t = state.talk
   if (t) set({ talk: { ...t, i: t.i + 1, turns: opening(t.ids[t.i + 1]) } })
+}
+
+/** Never start this conversation again. Swaps in another, or moves on if you've already replied. Returns an undo. */
+export function notRelevantTalk() {
+  const before = state.talk
+  if (!before) return () => {}
+  const id = talkId(before.ids[before.i]), old = state.votes[id] ?? 0
+  push({ t: 'vote', id, v: -1, ts: ts() })
+  const [swap] = before.turns.some((x) => x.first != null) ? [] : pickTalks(1, before.ids)
+  if (swap) set({ talk: { ...before, ids: before.ids.with(before.i, swap), turns: opening(swap) } })
+  else nextTalk()
+  return () => {
+    push({ t: 'vote', id, v: old, ts: ts() })
+    set({ talk: before })
+  }
 }
 
 /** Save a Learn question to My Book, or take it out again. */

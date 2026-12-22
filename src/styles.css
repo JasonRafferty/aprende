@@ -252,8 +252,6 @@ section:first-of-type h3.group{margin-top:0}
 .learn .done .es{font-size:var(--t5);font-weight:800;line-height:1.2}
 .btn.big{min-height:56px;font-size:var(--t2)}
 /* conversation */
-.talk-top{align-items:center}
-.talk-top .btn{font-size:var(--t1);padding:var(--s1) var(--s3)}
 .chat{display:grid;gap:var(--s3)}
 .bubble{justify-self:start;max-width:88%;padding:var(--s3) var(--s4);border-radius:var(--r2);border-bottom-left-radius:var(--s1);background:var(--soft);border:1px solid var(--line)}
 .bubble .es{font-weight:800;font-size:var(--t3);line-height:1.3}
@@ -309,3 +307,5 @@ nav.tabs button.act::before{animation:growX .3s cubic-bezier(.2,.8,.2,1)}
 .bars i{transform-origin:bottom;animation:growY .6s cubic-bezier(.2,.8,.2,1) backwards .15s}
 /* phone set to reduce motion: only the spinners move */
 @media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important;animation:none!important}.spin{animation:sp 2s linear infinite!important}.refresh.busy svg{animation:sp 2s linear infinite!important}}
+.votes .btn{gap:var(--s1);white-space:nowrap}
+.votes .btn svg{width:18px;height:18px}

@@ -50,10 +50,8 @@ export function Learn({ home }: { home: () => void }) {
         <span className="chip">{topicName(p.topic)}</span>
         <p className="ask">How would you say… <span>· stuck? tap a word</span></p>
         <div className="q"><Hints en={p.en} es={p.es} /></div>
-        <div className="votes">
-          <button className={`btn ${liked ? 'on' : ''}`} aria-pressed={liked} onClick={() => { buzz(10); toggleRelevant(p.id) }}><Icon n="check" />Relevant</button>
-          <button className="btn" onClick={() => { buzz(10); toast("Won't ask that again", notRelevant(p.id)) }}><Icon n="x" />Not relevant</button>
-        </div>
+        <Votes liked={liked} like={() => toggleRelevant(p.id)} reject={() => toast("Won't ask that again", notRelevant(p.id))}
+          next={answered ? undefined : skipPrompt} />
         {!answered && <Answer key={p.id} warm={p} submit={(text, typed) => submitAnswer(p, text, typed)}
           dontKnow={() => answerPrompt(p.id, { score: 0, feedback: "No problem, that's how you learn it. Play it, then say it back.", fixed: '', heard: '' })} />}
       </div>
@@ -153,6 +151,15 @@ export function Answer({ warm, submit, dontKnow }: { warm: { es: string; en: str
     </>
   )
 }
+
+/** Next just moves on: nothing is scored or remembered. */
+export const Votes = ({ liked, like, reject, next }: { liked: boolean; like: () => void; reject: () => void; next?: () => void }) => (
+  <div className="votes">
+    <button className={`btn ${liked ? 'on' : ''}`} aria-pressed={liked} onClick={() => { buzz(10); like() }}><Icon n="check" />Relevant</button>
+    <button className="btn" onClick={() => { buzz(10); reject() }}><Icon n="x" />Not relevant</button>
+    {next && <button className="btn" onClick={() => { buzz(10); next() }}>Next<Icon n="next" /></button>}
+  </div>
+)
 
 /** For when you said it right but were misheard. */
 export const SaidThis = ({ onClick }: { onClick: () => void }) => (

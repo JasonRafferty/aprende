@@ -4,19 +4,19 @@ import { sameAnswer } from '../shared/match.ts'
 import type { Line, TalkRating } from '../shared/types.ts'
 import { Hints } from './Hints.tsx'
 import { Icon } from './icons.tsx'
-import { Answer, Rate, SaidThis, VERDICT } from './Learn.tsx'
+import { Answer, Rate, SaidThis, VERDICT, Votes } from './Learn.tsx'
 import { canListen } from './listen.ts'
 import { say } from './phrase.tsx'
-import { carryOnTalk, nextTalk, rateTalk, retryTalk, saidItInTalk, sayInTalk, startTalk, talkRated, useStore, type Turn } from './store.ts'
+import { carryOnTalk, nextTalk, notRelevantTalk, rateTalk, retryTalk, saidItInTalk, sayInTalk, startTalk, talkId, talkRated, toggleRelevant, useStore, type Turn } from './store.ts'
 import { hush } from './speech.ts'
-import { buzz } from './ui.tsx'
+import { buzz, toast } from './ui.tsx'
 import { Words } from './Words.tsx'
 
 const HELP: TalkRating = { score: 0, feedback: 'No problem. Here is one way to reply: play it, then say it back.', fixed: '', heard: '', next: null }
 
 /** Someone says something in Spanish, you reply, and they may ask you something back. */
 export function Talk({ home }: { home: () => void }) {
-  const { talk: t } = useStore()
+  const { talk: t, votes } = useStore()
   const [stuck, setStuck] = useState(false)
   const turn = t?.turns.at(-1)
   if (!t || !turn) {
@@ -37,12 +37,10 @@ export function Talk({ home }: { home: () => void }) {
   return (
     <>
       <div className="learn">
-        <div className="learn-top talk-top">
-          <span>Conversation {t.i + 1} of {t.ids.length}</span>
-          {/* always there, in case this one goes on too long */}
-          <button className="btn" onClick={nextTalk}>{last ? 'Finish' : 'Next conversation'}<Icon n="next" /></button>
-        </div>
+        <div className="learn-top"><span>Conversation {t.i + 1} of {t.ids.length}</span></div>
         <div className="bar"><i style={{ width: `${((t.i + (r && !r.next ? 1 : 0)) / t.ids.length) * 100}%` }} /></div>
+        <Votes liked={votes[talkId(t.ids[t.i])] === 1} like={() => toggleRelevant(talkId(t.ids[t.i]))}
+          reject={() => toast("Won't ask that again", notRelevantTalk())} next={nextTalk} />
         <div className="chat">
           {t.turns.slice(0, -1).map((x, i) => <Past key={i} turn={x} />)}
           <Bubble key={`${t.i}-${t.turns.length}`} line={turn.line} aloud={!said && !r} />
