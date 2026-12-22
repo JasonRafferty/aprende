@@ -17,6 +17,15 @@ export function pickVoice(lang: Accent): SpeechSynthesisVoice | null {
   return voices.find((v) => norm(v.lang) === l) ?? (l === 'es-us' ? voices.find((v) => /es-(419|us)/.test(norm(v.lang))) ?? null : null)
 }
 
+/** No voice for the chosen accent? Use the closest one the phone has: Latin American first, Spain last. */
+function nearestVoice(): SpeechSynthesisVoice | null {
+  for (const l of [/^es-ar/, /^es-(419|us|mx)/, /^es-(?!es)/, /^es/]) {
+    const v = voices.find((x) => l.test(norm(x.lang)))
+    if (v) return v
+  }
+  return null
+}
+
 /**
  * Speak a phrase. Kept behind one function so natural AI voices can replace the
  * phone's built-in ones later without touching the screens.
@@ -29,7 +38,8 @@ export function speak(text: string, slow = false): 'ok' | 'novoice' | 'unavailab
     const u = new SpeechSynthesisUtterance(text)
     const v = pickVoice(accent)
     u.lang = accent
-    if (v) u.voice = v
+    const use = v ?? nearestVoice()
+    if (use) { u.voice = use; u.lang = use.lang }
     u.rate = (slow ? 0.6 : 1) * rate
     synth.speak(u)
     return v ? 'ok' : 'novoice'

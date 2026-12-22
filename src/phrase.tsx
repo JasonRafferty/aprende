@@ -9,7 +9,7 @@ let warned = false
 export function say(text: string, slow = false) {
   const r = speak(text, slow)
   if (r === 'unavailable') toast("Audio isn't available on this device")
-  if (r === 'novoice' && !warned) { warned = true; toast('No voice for this accent on your phone. See Settings') }
+  if (r === 'novoice' && !warned) { warned = true; toast('Your phone has no voice for this accent, so this is the closest one. See Settings') }
 }
 
 export function add(id: string) {

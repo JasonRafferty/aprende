@@ -46,9 +46,9 @@ export function Settings() {
       <input type="range" id="rate" min={0.6} max={1.4} step={0.1} value={s.settings.rate} onChange={(e) => setSettings({ rate: +e.target.value })} />
       <div className="row"><button className="btn" onClick={() => say(TEST_LINE)}><Icon n="play" />Test voice</button></div>
       <div className="meta">
-        {ACCENTS.map(([c, n]) => <span key={c}><b>{n}:</b> {pickVoice(c)?.name ?? 'not installed (uses default)'}</span>)}
+        {ACCENTS.map(([c, n]) => <span key={c}><b>{n}:</b> {pickVoice(c)?.name ?? 'not on this phone (uses the closest)'}</span>)}
       </div>
-      <p className="hint">For a real Argentine accent on iPhone: Settings → Accessibility → Spoken Content → Voices → Spanish → Spanish (Argentina).</p>
+      <p className="hint">On a Samsung, look in Settings → General management → Text-to-speech for more Spanish voices. If Spanish (Argentina) isn’t offered there, you’ll hear the closest Latin American voice.</p>
 
       <h2>Your categories</h2>
       <div className="row" style={{ marginTop: 0 }}>
