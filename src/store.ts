@@ -357,7 +357,8 @@ export function talkRated(said: Said | null, result: TalkRating) {
     markDay()
     set({ talk: { ...t, scores: [...t.scores, result.score] } })
   }
-  setTurn({ result, first: turn.first ?? result.score })
+  // the rating works out what a garbled recording really said, so show that
+  setTurn({ result, first: turn.first ?? result.score, said: said && { ...said, heard: result.heard } })
 }
 export function carryOnTalk() {
   const t = state.talk, next = t?.turns.at(-1)?.result?.next

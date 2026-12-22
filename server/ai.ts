@@ -121,14 +121,25 @@ grammar or words from "weak" (ones they found hard) in new sentences.`,
   return made.slice(0, 10)
 }
 
+/** The speech model copes badly with an English accent: "Hace demasiado calor" can come back as "Asse de Mejiado Cala". */
+const GARBLED = `The learner has an English accent, and the speech recogniser is poor at that: it often writes good Spanish as
+nonsense, wrongly split words, other words that sound alike, or English. So FIRST read it aloud in your head and work out what they
+most likely said. If it sounds like a sensible Spanish answer here said with an English accent, they said that: rate that sentence, give it
+full marks if it is right, and never mention the odd spelling, garbled words or their pronunciation. For example "Asse de Mejiado Cala"
+is "Hace demasiado calor", "C. Estaba Requisima" is "Sí, estaba riquísima", "Cacenimus" is "¿Qué cenamos?".
+If part of it is garbled, don't trust the word endings either: "Tenemos que compro luce" is "Tenemos que comprar leche". One letter's
+difference that sounds nearly the same with an accent (mi/me, estén/están) is the recogniser, not a mistake.
+Only do this for words that really SOUND alike. When the words written down are clear, correctly spelled Spanish that says something else (bread
+for milk, "compramos" for "tenemos que comprar", "estoy hambre"), that is what they said, mistakes included: do not repair it.`
+
 /** Rates the learner's last reply in a conversation, and says something back when it's natural to. */
 export async function talk(turns: { they: string; you: string }[], typed: boolean): Promise<TalkRating> {
   const more = turns.length < 3
   const r = await ask<Record<string, any>>(
     `You are chatting with the learner. "conversation" is the chat so far: "they" is what you (a friendly porteño) said, "you" is
 what the learner replied. Rate only the learner's LAST reply. ${
-      typed ? 'They typed it.' : `They said it out loud and speech recognition wrote it down, so never comment on their accent, go easy on one garbled
-word, and do not lower the score for a tú form (the recogniser often writes tienes for tenés): just mention the vos form.`
+      typed ? 'They typed it.' : `They said it out loud and speech recognition wrote it down. ${GARBLED}
+Do not lower the score for a tú form (the recogniser often writes tienes for tenés): just mention the vos form.`
     }
 Any reply that makes sense is right, including short ones ("bien", "sí, mucho"), surprising ones, or asking something back. Never
 mark it down for being short or for not being the reply you expected. Mark down only real mistakes in the Spanish, or a reply
@@ -138,6 +149,7 @@ mistakes, 1-4 = does not make sense here or is not Spanish),
 "feedback": 1-2 short, friendly, specific sentences in English,
 "fixed": their own reply with only the mistakes put right, or "" if nothing needed fixing,
 "means": a faithful English translation of what they really said,
+"heard": the sentence you decided they said, in normal Spanish spelling, with any real mistakes left in,
 "next": ${more
       ? `what you say back, or null. Say something back when a follow-on question comes naturally; use null when the chat has reached a
 natural end or you could not understand them. It is {"es": a short natural reply to what they said, ending in ONE easy question
@@ -149,7 +161,7 @@ natural end or you could not understand them. It is {"es": a short natural reply
   if (!Number.isFinite(score)) throw new Error('ChatGPT gave no rating back')
   const n = r.next
   return {
-    score: Math.min(10, Math.max(1, score)), feedback: s(r.feedback), fixed: s(r.fixed), means: s(r.means), heard: turns.at(-1)!.you,
+    score: Math.min(10, Math.max(1, score)), feedback: s(r.feedback), fixed: s(r.fixed), means: s(r.means), heard: (!typed && s(r.heard)) || turns.at(-1)!.you,
     next: more && s(n?.es) && s(n?.en) && s(n?.reply?.es) ? { es: s(n.es), en: s(n.en), reply: { es: s(n.reply.es), en: s(n.reply.en) } } : null,
   }
 }
@@ -161,11 +173,9 @@ export async function rate(p: Prompt, heard: string[], typed: boolean): Promise<
       typed
         ? '"heard" is what they typed.'
         : `They spoke out loud and Spanish speech recognition wrote down "heard" (its best guess first, then other guesses).
-Use whichever guess is closest to a sensible answer. You cannot hear them, so never comment on their accent. If a word came out
-as a different, similar-sounding word, say that word was not clear and give a simple English-style hint for saying it.
+Use whichever guess is closest to a sensible answer. You cannot hear them, so never comment on their accent. ${GARBLED}
 The recogniser often writes the tú form (quieres, tienes) when the learner really said the vos form (querés, tenés). So for a
-tú form do not lower the score or put it in "fixed"; just remind them that Argentines use the vos form. It can also garble one
-word of an otherwise right sentence: go easy on that.`
+tú form do not lower the score or put it in "fixed"; just remind them that Argentines use the vos form.`
     }
 "example" is one good answer, but any natural way an Argentine would say it is just as right.
 Ignore capitals, punctuation, missing accent marks and masculine/feminine endings about the speaker.
@@ -179,7 +189,7 @@ instead of vos, 4-6 = understandable but with real mistakes, 1-3 = wrong meaning
 said, keeping their mistakes in meaning (e.g. "We buy milk" when asked for "We need to buy milk"); "" if the meaning is right
 or it cannot be translated. A different wording that gets the same point across ("Nos falta leche" for "We need to buy milk")
 has the right meaning, so use "". This is only an explanation: it must not change the score,
-"heard": the guess you used, copied exactly}.`,
+"heard": ${typed ? 'what they typed, copied exactly' : 'the sentence you decided they said, in normal Spanish spelling, with any real mistakes left in'}}.`,
     { say: p.en, example: p.es, heard },
   )
   const score = Math.round(Number(r.score))
