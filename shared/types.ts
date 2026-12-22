@@ -65,7 +65,8 @@ export interface Attempt {
 
 /** A change made on the phone, sent to the server (idempotent, applied in order). */
 export type Op =
-  | { t: 'add'; id: string; ts: number }
+  /** `at` is its place in the book (used by undo); without it, it goes at the end */
+  | { t: 'add'; id: string; ts: number; at?: number }
   | { t: 'remove'; id: string; ts: number }
   | { t: 'mine'; phrase: Phrase; ts: number }
   | { t: 'unmine'; id: string; ts: number }

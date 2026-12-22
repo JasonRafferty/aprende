@@ -32,6 +32,13 @@ export function state(): ServerState {
 }
 
 const addBook = (id: string, ts: number) => db.prepare('INSERT OR IGNORE INTO book (phrase_id, added) VALUES (?, ?)').run(id, ts)
+/** Puts a phrase at a place in the book by renumbering it, still before anything added later. */
+function addBookAt(id: string, at: number, ts: number) {
+  const ids = db.prepare('SELECT phrase_id FROM book WHERE phrase_id <> ? ORDER BY added').all(id).map((r) => String(r.phrase_id))
+  ids.splice(at, 0, id)
+  const put = db.prepare('INSERT OR REPLACE INTO book (phrase_id, added) VALUES (?, ?)')
+  ids.forEach((x, i) => put.run(x, ts - ids.length + i))
+}
 const saveMine = (p: Phrase, ts: number) => db.prepare('INSERT OR REPLACE INTO mine (id, json, created) VALUES (?, ?, ?)').run(p.id, JSON.stringify(p), ts)
 const saveCat = (c: Cat, ts: number) => db.prepare('INSERT OR REPLACE INTO cats (id, name, created) VALUES (?, ?, ?)').run(c.id, c.name, ts)
 
@@ -41,7 +48,7 @@ export function apply(ops: Op[]) {
   try {
     for (const o of ops) {
       switch (o.t) {
-        case 'add': addBook(o.id, o.ts); break
+        case 'add': o.at == null ? addBook(o.id, o.ts) : addBookAt(o.id, o.at, o.ts); break
         case 'remove': db.prepare('DELETE FROM book WHERE phrase_id = ?').run(o.id); break
         case 'mine': saveMine(o.phrase, o.ts); addBook(o.phrase.id, o.ts); break
         case 'unmine':

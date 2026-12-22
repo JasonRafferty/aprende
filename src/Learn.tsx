@@ -6,7 +6,7 @@ import { MakeMore } from './Home.tsx'
 import { Icon } from './icons.tsx'
 import { canListen, listen } from './listen.ts'
 import { say } from './phrase.tsx'
-import { answerPrompt, nextPrompt, notRelevant, promptById, rateAnswer, retryPrompt, savePrompt, savedId, startRound, submitAnswer, toggleRelevant, unsavePrompt, useStore, wordMeanings } from './store.ts'
+import { answerPrompt, nextPrompt, notRelevant, promptById, rateAnswer, restoreAt, retryPrompt, savePrompt, savedId, startRound, submitAnswer, toggleRelevant, unsavePrompt, useStore, wordMeanings } from './store.ts'
 import { buzz, openSheet, toast } from './ui.tsx'
 import { Words } from './Words.tsx'
 
@@ -62,7 +62,12 @@ function SaveButton({ p }: { p: Prompt }) {
   const s = useStore()
   const saved = s.book.includes(savedId(p.id))
   const save = () => { buzz(12); savePrompt(p); toast('Saved to your book', () => unsavePrompt(p)) }
-  const unsave = () => { buzz(12); unsavePrompt(p); toast('Removed from your book', () => savePrompt(p)) }
+  const unsave = () => {
+    const at = s.book.indexOf(savedId(p.id))
+    buzz(12)
+    unsavePrompt(p)
+    toast('Removed from your book', () => { savePrompt(p); restoreAt(savedId(p.id), at) })
+  }
   return <button className={`btn ${saved ? 'on' : ''}`} aria-pressed={saved} onClick={saved ? unsave : save}><Icon n={saved ? 'check' : 'book'} />{saved ? 'In my book' : 'Save to book'}</button>
 }
 

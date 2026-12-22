@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { CATS, LIBRARY } from '../shared/phrases.ts'
 import { Icon } from './icons.tsx'
 import { PhraseCard } from './phrase.tsx'
-import { addBook, getState, removeBook, useStore } from './store.ts'
+import { addBook, getState, removeBook, restoreAt, useStore } from './store.ts'
 import { buzz, toast } from './ui.tsx'
 
 /** Nine situation tiles; tap one to see its phrases. Search sits behind an icon. */
@@ -52,9 +52,9 @@ export function Library({ query, setQuery, cat, setCat, searching, setSearching,
         missing.forEach(addBook)
         toast(`Added ${missing.length}`, () => missing.forEach(removeBook))
       } else {
-        const ids = getState().book.filter((id) => list.some((p) => p.id === id))
-        ids.forEach(removeBook)
-        toast('Removed', () => ids.forEach(addBook))
+        const old = getState().book.map((id, at) => ({ id, at })).filter(({ id }) => list.some((p) => p.id === id))
+        old.forEach(({ id }) => removeBook(id))
+        toast('Removed', () => old.forEach(({ id, at }) => restoreAt(id, at)))
       }
     }
     return (

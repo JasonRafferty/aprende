@@ -133,7 +133,10 @@ export function sync(): Promise<void> {
 function replay(base: ServerState, ops: Op[]): ServerState {
   let { book, mine, cats, days, attempts, votes } = base
   for (const o of ops) {
-    if (o.t === 'add' && !book.includes(o.id)) book = [...book, o.id]
+    if (o.t === 'add') {
+      if (o.at != null) book = book.filter((x) => x !== o.id).toSpliced(o.at, 0, o.id)
+      else if (!book.includes(o.id)) book = [...book, o.id]
+    }
     if (o.t === 'remove') book = book.filter((x) => x !== o.id)
     if (o.t === 'mine') {
       mine = [...mine.filter((p) => p.id !== o.phrase.id), o.phrase]
@@ -163,13 +166,8 @@ function push(op: Op) {
 const ts = () => Date.now()
 export const addBook = (id: string) => !inBook(id) && push({ t: 'add', id, ts: ts() })
 export const removeBook = (id: string) => push({ t: 'remove', id, ts: ts() })
-export const restoreAt = (id: string, pos: number) => {
-  // undo a removal and keep its old place
-  push({ t: 'add', id, ts: ts() })
-  const b = state.book.filter((x) => x !== id)
-  b.splice(Math.min(pos, b.length), 0, id)
-  set({ book: b })
-}
+/** Undo a removal and keep its old place. */
+export const restoreAt = (id: string, pos: number) => push({ t: 'add', id, ts: ts(), at: Math.max(0, pos) })
 export const saveMine = (p: Omit<Phrase, 'id'>) => {
   const phrase = { ...p, id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
   push({ t: 'mine', phrase, ts: ts() })
